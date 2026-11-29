@@ -1,8 +1,47 @@
 import { useState } from 'react';
-import { podsjetnici, prijavaZa, sljedeciOdvoz } from '../domain/calc';
-import { danas, imeDana, prikazDatuma } from '../domain/dates';
+import { linkPrijave, podsjetnici, prijavaZa, sljedeciOdvoz } from '../domain/calc';
+import { broj, danas, imeDana, prikazDatuma } from '../domain/dates';
+import type { Ocitanje, Rezija } from '../domain/types';
 import { useStanje } from '../state';
 import { OcitanjeForma } from './Brojilo';
+
+/** Gumb koji kopira broj (bez točaka) za lijepljenje na stranicu distributera. */
+function Kopiraj(props: { oznaka: string; v: number }) {
+  const [ok, setOk] = useState(false);
+  const kopiraj = async () => {
+    try {
+      await navigator.clipboard.writeText(String(props.v));
+      setOk(true);
+      setTimeout(() => setOk(false), 1500);
+    } catch {
+      /* preglednik ne dopušta kopiranje */
+    }
+  };
+  return (
+    <button type="button" className="malo kopiraj" title="Kopiraj broj" onClick={kopiraj}>
+      {ok ? 'kopirano ✓' : <>{props.oznaka} <b>{broj(props.v)}</b></>}
+    </button>
+  );
+}
+
+/** Link na stranicu za prijavu i očitanje spremno za kopiranje. */
+export function PrijavaOcitanja(props: { r: Rezija; o?: Partial<Ocitanje> }) {
+  const { r, o } = props;
+  const link = linkPrijave(r);
+  const imaVrijednost = o?.vrijednost !== undefined;
+  if (!link && !imaVrijednost) return null;
+  return (
+    <span className="prijava-ocitanja">
+      {imaVrijednost && <Kopiraj oznaka={r.vrsta === 'struja' ? 'VT' : 'stanje'} v={o!.vrijednost!} />}
+      {r.vrsta === 'struja' && o?.nt !== undefined && <Kopiraj oznaka="NT" v={o.nt} />}
+      {link && (
+        <a className="gumb malo" href={link} target="_blank" rel="noopener noreferrer">
+          Otvori {prijavaZa(r)} ↗
+        </a>
+      )}
+    </span>
+  );
+}
 
 const rokTekst = (od: string, doD: string) => `${Number(od.slice(8))}.–${prikazDatuma(doD)}`;
 
@@ -39,6 +78,7 @@ export function Podsjetnici(props: { rezijaId?: string; odvoz?: boolean }) {
                 <span className="muted mali blok">
                   uneseno {prikazDatuma(x.ocitanje!.datum)} · {x.kasni ? `rok je bio ${rokTekst(x.od, x.do)}` : `rok ${rokTekst(x.od, x.do)}`}
                 </span>
+                <PrijavaOcitanja r={x.rezija} o={x.ocitanje} />
               </>
             )}
           </span>

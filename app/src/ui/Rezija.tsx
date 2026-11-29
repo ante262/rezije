@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { imaPlatitelje, otvorenPlan, planOtplate, prijavaZa, rokOcitanja, rokUTekst, rataZa, stanjeOtplate } from '../domain/calc';
+import { HEP_PRIJAVA, imaPlatitelje, otvorenPlan, planOtplate, prijavaZa, rokOcitanja, rokUTekst, rataZa, stanjeOtplate } from '../domain/calc';
 import { brojMjeseca, danas, dodajMjesece, eur, godina, mjesec, nazivMjeseca, prikazDatuma, round2 } from '../domain/dates';
 import { VRSTE, type PromjenaRate, type Rezija, type Vaucer, type Vrsta } from '../domain/types';
 import { noviId, useStanje } from '../state';
@@ -51,6 +51,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
       platitelj: r.platitelj || undefined,
       rokOcitanja: r.rokOcitanja?.trim() || undefined,
       prijavaKome: r.prijavaKome?.trim() || undefined,
+      prijavaLink: r.prijavaLink?.trim() || undefined,
       napomena: r.napomena?.trim() || undefined,
     };
     props.zatvori();
@@ -138,6 +139,14 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
             </Polje>
             <Polje oznaka="Prijava očitanja" pomoc="kome se prijavljuje">
               <input value={r.prijavaKome ?? ''} placeholder={prijavaZa({ ...(r as Rezija), prijavaKome: undefined })} onChange={(e) => setR({ ...r, prijavaKome: e.target.value })} />
+            </Polje>
+            <Polje oznaka="Link za prijavu" pomoc={r.vrsta === 'struja' ? 'prazno = HEP Moja mreža; "ne" = bez linka' : 'stranica distributera za prijavu očitanja'}>
+              <input
+                inputMode="url"
+                value={r.prijavaLink ?? ''}
+                placeholder={r.vrsta === 'struja' ? HEP_PRIJAVA : 'https://…'}
+                onChange={(e) => setR({ ...r, prijavaLink: e.target.value })}
+              />
             </Polje>
           </>
         )}
