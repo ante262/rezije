@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { prijavaZa, prozorOcitanja, rokOcitanja, serijaBrojila, trenutniPrag, type MjesecPotrosnje } from '../domain/calc';
+import { linkPrijave, prijavaZa, prozorOcitanja, rokOcitanja, serijaBrojila, trenutniPrag, type MjesecPotrosnje } from '../domain/calc';
 import { broj, brojMjeseca, danas, dodajMjesece, eur, godina, mjesec, nazivMjeseca, prikazDatuma } from '../domain/dates';
 import type { Ocitanje, Podaci, Rezija } from '../domain/types';
 import { noviId, useStanje } from '../state';
 import { BrojUnos, Kartica, Modal, Oznaka, Polje } from './common';
 import { GodisnjiGraf } from './Grafovi';
 import { OdvozForma, OdvoziKartice, OdvoziPlocice } from './Odvoz';
-import { Podsjetnici } from './Podsjetnici';
+import { Podsjetnici, PrijavaOcitanja } from './Podsjetnici';
 import { PlacanjeForma } from './Placanja';
 
 const jedinica = (r: Rezija) => (r.vrsta === 'struja' ? 'kWh' : r.vrsta === 'smece' ? 'odvoza' : 'm³');
@@ -122,6 +122,11 @@ export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zat
               <label className="kvacica siroko">
                 <input type="checkbox" checked={!!o.prijavljeno} onChange={(e) => setO({ ...o, prijavljeno: e.target.checked })} /> Prijavljeno ({prijavaZa(r)})
               </label>
+            )}
+            {rok && (
+              <div className="siroko">
+                <PrijavaOcitanja r={r} o={o} />
+              </div>
             )}
             {!props.pocetno && (
               <label className="kvacica siroko">
@@ -309,6 +314,15 @@ export function BrojiloStranica(props: { r: Rezija }) {
             {zadnje ? `zadnje ${prikazDatuma(zadnje.datum)}: ${broj(zadnje.vrijednost)}${zadnje.nt !== undefined ? ` / ${broj(zadnje.nt)}` : ''}` : 'još nema očitanja'}
           </span>
         </button>
+        )}
+        {!smece && linkPrijave(r) && (
+          <a className="plocica klik" href={linkPrijave(r)} target="_blank" rel="noopener noreferrer">
+            <span className="plocica-naslov">Prijava očitanja</span>
+            <span className="plocica-broj">{prijavaZa(r)} ↗</span>
+            <span className="plocica-opis">
+              {zadnje ? (zadnje.prijavljeno ? `${prikazDatuma(zadnje.datum)} prijavljeno ✓` : `${prikazDatuma(zadnje.datum)} još nije označeno kao prijavljeno`) : 'otvara stranicu za prijavu'}
+            </span>
+          </a>
         )}
         {!smece && sljedeci && sljedeci.racun !== undefined && (
           <div className="plocica">

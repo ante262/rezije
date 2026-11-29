@@ -298,6 +298,13 @@ export function prozorOcitanja(k: Rok, m: string): { od: string; do: string } {
     : { od: datumUMjesecu(m, k.od), do: datumUMjesecu(m, k.do) };
 }
 
+export const HEP_PRIJAVA = 'https://mojamreza.hep.hr/DostavaOcitanja';
+/** Stranica za prijavu očitanja (samo http/https). */
+export function linkPrijave(r: Rezija): string | undefined {
+  const l = r.prijavaLink?.trim() || (r.vrsta === 'struja' ? HEP_PRIJAVA : '');
+  if (!l || l === 'ne') return undefined;
+  return /^https?:\/\//i.test(l) ? l : `https://${l}`;
+}
 export const prijavaZa = (r: Rezija) => r.prijavaKome || (r.vrsta === 'struja' ? 'HEP' : r.vrsta === 'voda' ? 'vodovod' : 'distributer');
 
 export interface Podsjetnik {

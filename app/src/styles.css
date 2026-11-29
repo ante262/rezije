@@ -101,7 +101,8 @@ a {
 
 /* ---------------------------------------------------------------- gumbi i polja */
 
-button {
+button,
+a.gumb {
   font: inherit;
   color: var(--text);
   background: var(--surface);
@@ -111,7 +112,8 @@ button {
   cursor: pointer;
   white-space: nowrap;
 }
-button:hover:not(:disabled) {
+button:hover:not(:disabled),
+a.gumb:hover {
   background: var(--hover);
 }
 button:disabled {
@@ -138,7 +140,8 @@ button.ikona {
   font-size: 1.1rem;
   color: var(--text-2);
 }
-button.malo {
+button.malo,
+a.gumb.malo {
   padding: 3px 10px;
   font-size: 0.85rem;
 }
@@ -955,4 +958,22 @@ td .oznaka-status:first-child {
 
 .tablica td.br {
   white-space: nowrap;
+}
+
+a.gumb {
+  display: inline-block;
+  text-decoration: none;
+}
+a.plocica {
+  text-decoration: none;
+  color: inherit;
+}
+.prijava-ocitanja {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.kopiraj b {
+  font-variant-numeric: tabular-nums;
 }

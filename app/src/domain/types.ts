@@ -39,6 +39,8 @@ export interface Rezija {
   rokOcitanja?: string;
   /** kome se prijavljuje očitanje (npr. HEP, vodovod) */
   prijavaKome?: string;
+  /** adresa stranice za prijavu očitanja; prazno = zadano za vrstu (struja: HEP) */
+  prijavaLink?: string;
   napomena?: string;
 }
 
