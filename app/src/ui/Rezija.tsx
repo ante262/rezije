@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { HEP_PRIJAVA, imaPlatitelje, otvorenPlan, planOtplate, prijavaZa, rokOcitanja, rokUTekst, rataZa, stanjeOtplate } from '../domain/calc';
+import { HEP_PRIJAVA, imaPlatitelje, ispravanOmm, nazivBrojaMjesta, otvorenPlan, planOtplate, prijavaZa, rokOcitanja, rokUTekst, rataZa, stanjeOtplate } from '../domain/calc';
 import { brojMjeseca, danas, dodajMjesece, eur, godina, mjesec, nazivMjeseca, prikazDatuma, round2 } from '../domain/dates';
 import { VRSTE, type PromjenaRate, type Rezija, type Vaucer, type Vrsta } from '../domain/types';
 import { noviId, useStanje } from '../state';
@@ -52,6 +52,8 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
       rokOcitanja: r.rokOcitanja?.trim() || undefined,
       prijavaKome: r.prijavaKome?.trim() || undefined,
       prijavaLink: r.prijavaLink?.trim() || undefined,
+      brojMjesta: r.brojMjesta?.trim() || undefined,
+      sifraPrijave: r.sifraPrijave?.trim() || undefined,
       napomena: r.napomena?.trim() || undefined,
     };
     props.zatvori();
@@ -148,6 +150,25 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
                 onChange={(e) => setR({ ...r, prijavaLink: e.target.value })}
               />
             </Polje>
+            <Polje
+              oznaka={r.vrsta === 'struja' ? 'Broj OMM-a' : 'Broj vodomjera'}
+              pomoc={
+                r.vrsta === 'struja' && r.brojMjesta?.trim() && !ispravanOmm(r.brojMjesta) ? (
+                  <span className="upozorenje-tekst">OMM ima 10 znamenki (npr. 0112345678)</span>
+                ) : r.vrsta === 'struja' ? (
+                  'obračunsko mjerno mjesto, piše na računu'
+                ) : (
+                  'piše na vodomjeru i na računu'
+                )
+              }
+            >
+              <input value={r.brojMjesta ?? ''} inputMode={r.vrsta === 'struja' ? 'numeric' : undefined} placeholder={nazivBrojaMjesta(r as Rezija)} onChange={(e) => setR({ ...r, brojMjesta: e.target.value })} />
+            </Polje>
+            {r.vrsta !== 'struja' && (
+              <Polje oznaka="Šifra za prijavu" pomoc="šifra / broj korisnika s računa vodovoda">
+                <input value={r.sifraPrijave ?? ''} onChange={(e) => setR({ ...r, sifraPrijave: e.target.value })} />
+              </Polje>
+            )}
           </>
         )}
         {imaPlatitelje(podaci) && (

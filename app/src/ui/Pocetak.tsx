@@ -106,7 +106,7 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void }) 
           <button className="primarno" onClick={() => prijava().catch((e) => setGreska(String(e)))}>Prijava s Microsoft računom</button>
         ) : (
           <>
-            <p className="muted">Prijavljen: {racun.username} · <button className="tekst-gumb" onClick={() => odjava()}>odjava</button></p>
+            <p className="muted">Prijavljen: {racun.username} · <button className="tekst-gumb" onClick={() => odjava().then(() => window.location.reload())}>odjava</button></p>
             <div className="forma">
               <Polje oznaka="Putanja datoteke na OneDriveu" siroko>
                 <input value={putanja} onChange={(e) => setPutanja(e.target.value)} />

@@ -41,6 +41,10 @@ export interface Rezija {
   prijavaKome?: string;
   /** adresa stranice za prijavu očitanja; prazno = zadano za vrstu (struja: HEP) */
   prijavaLink?: string;
+  /** broj mjernog mjesta / brojila za prijavu (struja: OMM, voda: broj vodomjera) */
+  brojMjesta?: string;
+  /** šifra / korisnički broj za prijavu očitanja (npr. vodovod) */
+  sifraPrijave?: string;
   napomena?: string;
 }
 

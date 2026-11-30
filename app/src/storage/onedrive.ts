@@ -39,9 +39,16 @@ export async function prijava(): Promise<void> {
   await pca!.loginRedirect({ scopes: SCOPES, prompt: 'select_account' });
 }
 
+/**
+ * Odjava samo iz ove aplikacije: briše se Microsoftov token u pregledniku.
+ * Datoteka, zapamćena putanja i ostale postavke ostaju; Microsoft račun u
+ * pregledniku (Outlook, OneDrive…) ostaje prijavljen.
+ */
 export async function odjava(): Promise<void> {
   await prijavljeniRacun();
-  await pca?.logoutRedirect({ postLogoutRedirectUri: redirectUri() });
+  await pca?.clearCache();
+  pca = undefined;
+  inicijalizacija = undefined;
 }
 
 async function token(): Promise<string> {

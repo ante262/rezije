@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { linkPrijave, podsjetnici, prijavaZa, sljedeciOdvoz } from '../domain/calc';
+import { linkPrijave, nazivBrojaMjesta, podsjetnici, prijavaZa, sljedeciOdvoz } from '../domain/calc';
 import { broj, danas, imeDana, prikazDatuma } from '../domain/dates';
 import type { Ocitanje, Rezija } from '../domain/types';
 import { useStanje } from '../state';
 import { OcitanjeForma } from './Brojilo';
+import { hepUFirefoxu, jeAndroid, vanjskiLink } from './common';
 
 /** Gumb koji kopira broj (bez točaka) za lijepljenje na stranicu distributera. */
-function Kopiraj(props: { oznaka: string; v: number }) {
+function Kopiraj(props: { oznaka: string; v: number | string }) {
   const [ok, setOk] = useState(false);
   const kopiraj = async () => {
     try {
@@ -19,7 +20,7 @@ function Kopiraj(props: { oznaka: string; v: number }) {
   };
   return (
     <button type="button" className="malo kopiraj" title="Kopiraj broj" onClick={kopiraj}>
-      {ok ? 'kopirano ✓' : <>{props.oznaka} <b>{broj(props.v)}</b></>}
+      {ok ? 'kopirano ✓' : <>{props.oznaka} <b>{typeof props.v === 'number' ? broj(props.v) : props.v}</b></>}
     </button>
   );
 }
@@ -27,15 +28,19 @@ function Kopiraj(props: { oznaka: string; v: number }) {
 /** Link na stranicu za prijavu i očitanje spremno za kopiranje. */
 export function PrijavaOcitanja(props: { r: Rezija; o?: Partial<Ocitanje> }) {
   const { r, o } = props;
-  const link = linkPrijave(r);
+  const link = linkPrijave(r, o, { firefox: jeAndroid() && hepUFirefoxu() });
   const imaVrijednost = o?.vrijednost !== undefined;
-  if (!link && !imaVrijednost) return null;
+  const mjesto = r.brojMjesta?.trim();
+  const sifra = r.sifraPrijave?.trim();
+  if (!link && !imaVrijednost && !mjesto && !sifra) return null;
   return (
     <span className="prijava-ocitanja">
+      {mjesto && <Kopiraj oznaka={nazivBrojaMjesta(r)} v={mjesto} />}
+      {sifra && r.vrsta !== 'struja' && <Kopiraj oznaka="Šifra" v={sifra} />}
       {imaVrijednost && <Kopiraj oznaka={r.vrsta === 'struja' ? 'VT' : 'stanje'} v={o!.vrijednost!} />}
       {r.vrsta === 'struja' && o?.nt !== undefined && <Kopiraj oznaka="NT" v={o.nt} />}
       {link && (
-        <a className="gumb malo" href={link} target="_blank" rel="noopener noreferrer">
+        <a className="gumb malo" {...vanjskiLink(link)}>
           Otvori {prijavaZa(r)} ↗
         </a>
       )}

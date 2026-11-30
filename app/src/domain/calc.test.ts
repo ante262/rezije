@@ -193,3 +193,19 @@ describe('datoteka', () => {
     expect(p2.promjeneRata).toEqual(p.promjeneRata);
   });
 });
+
+describe('link za prijavu', () => {
+  it('HEP link nosi OMM i tarife iza #', async () => {
+    const { linkPrijave, ispravanOmm } = await import('./calc');
+    const r = { id: 's', naziv: 'Struja', vrsta: 'struja', aktivna: true, brojMjesta: '0112345678' } as Parameters<typeof linkPrijave>[0];
+    expect(linkPrijave(r, { vrijednost: 2210.6, nt: 1150 })).toBe('https://mojamreza.hep.hr/DostavaOcitanja#rezije&omm=0112345678&t1=2210&t2=1150');
+    expect(linkPrijave({ ...r, brojMjesta: undefined })).toBe('https://mojamreza.hep.hr/DostavaOcitanja');
+    expect(linkPrijave({ ...r, prijavaLink: 'ne' })).toBeUndefined();
+    expect(linkPrijave({ ...r, vrsta: 'voda', prijavaLink: 'vodovod.hr/ocitanje' }, { vrijednost: 5 })).toBe('https://vodovod.hr/ocitanje');
+    const intent = linkPrijave(r, { vrijednost: 2210, nt: 1150 }, { firefox: true })!;
+    expect(intent.startsWith('intent://mojamreza.hep.hr/?rezije&omm=0112345678&t1=2210&t2=1150#Intent;scheme=https;package=org.mozilla.firefox;')).toBe(true);
+    expect(intent).toContain('S.browser_fallback_url=https%3A%2F%2Fmojamreza.hep.hr%2FDostavaOcitanja%23rezije');
+    expect(ispravanOmm('0112345678')).toBe(true);
+    expect(ispravanOmm('2212345678')).toBe(false);
+  });
+});

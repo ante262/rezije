@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { linkPrijave, prijavaZa, prozorOcitanja, rokOcitanja, serijaBrojila, trenutniPrag, type MjesecPotrosnje } from '../domain/calc';
+import { linkPrijave, nazivBrojaMjesta, prijavaZa, prozorOcitanja, rokOcitanja, serijaBrojila, trenutniPrag, type MjesecPotrosnje } from '../domain/calc';
 import { broj, brojMjeseca, danas, dodajMjesece, eur, godina, mjesec, nazivMjeseca, prikazDatuma } from '../domain/dates';
 import type { Ocitanje, Podaci, Rezija } from '../domain/types';
 import { noviId, useStanje } from '../state';
-import { BrojUnos, Kartica, Modal, Oznaka, Polje } from './common';
+import { BrojUnos, Kartica, Modal, Oznaka, Polje, hepUFirefoxu, jeAndroid, vanjskiLink } from './common';
 import { GodisnjiGraf } from './Grafovi';
 import { OdvozForma, OdvoziKartice, OdvoziPlocice } from './Odvoz';
 import { Podsjetnici, PrijavaOcitanja } from './Podsjetnici';
@@ -316,10 +316,11 @@ export function BrojiloStranica(props: { r: Rezija }) {
         </button>
         )}
         {!smece && linkPrijave(r) && (
-          <a className="plocica klik" href={linkPrijave(r)} target="_blank" rel="noopener noreferrer">
+          <a className="plocica klik" {...vanjskiLink(linkPrijave(r, zadnje && !zadnje.prijavljeno ? zadnje : undefined, { firefox: jeAndroid() && hepUFirefoxu() })!)}>
             <span className="plocica-naslov">Prijava očitanja</span>
             <span className="plocica-broj">{prijavaZa(r)} ↗</span>
             <span className="plocica-opis">
+              {r.brojMjesta ? `${nazivBrojaMjesta(r)} ${r.brojMjesta} · ` : ''}
               {zadnje ? (zadnje.prijavljeno ? `${prikazDatuma(zadnje.datum)} prijavljeno ✓` : `${prikazDatuma(zadnje.datum)} još nije označeno kao prijavljeno`) : 'otvara stranicu za prijavu'}
             </span>
           </a>

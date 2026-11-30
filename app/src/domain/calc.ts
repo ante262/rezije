@@ -300,11 +300,37 @@ export function prozorOcitanja(k: Rok, m: string): { od: string; do: string } {
 
 export const HEP_PRIJAVA = 'https://mojamreza.hep.hr/DostavaOcitanja';
 /** Stranica za prijavu očitanja (samo http/https). */
-export function linkPrijave(r: Rezija): string | undefined {
+/**
+ * `firefox`: na Androidu otvori HEP u Firefoxu (intent:// link), da radi
+ * korisnička skripta i kad je zadani preglednik Chrome ili Brave.
+ */
+export function linkPrijave(r: Rezija, o?: Partial<Ocitanje>, opcije: { firefox?: boolean } = {}): string | undefined {
   const l = r.prijavaLink?.trim() || (r.vrsta === 'struja' ? HEP_PRIJAVA : '');
   if (!l || l === 'ne') return undefined;
-  return /^https?:\/\//i.test(l) ? l : `https://${l}`;
+  const url = /^https?:\/\//i.test(l) ? l : `https://${l}`;
+  if (r.vrsta !== 'struja' || !/^https:\/\/mojamreza\.hep\.hr\//i.test(url)) return url;
+  const podaci = hepPodaci(r, o);
+  const obicni = url.replace(/#.*$/, '') + (podaci ? `#${podaci}` : '');
+  if (!opcije.firefox) return obicni;
+  // HEP preusmjeravanjem briše ?…, pa intent vodi ravno na početnu stranicu s formom
+  return `intent://mojamreza.hep.hr/${podaci ? `?${podaci}` : ''}#Intent;scheme=https;package=org.mozilla.firefox;S.browser_fallback_url=${encodeURIComponent(obicni)};end`;
 }
+
+/** Podaci za skriptu hep-prijava.user.js. */
+function hepPodaci(r: Rezija, o?: Partial<Ocitanje>): string {
+  const omm = r.brojMjesta?.replace(/\D/g, '');
+  const q = new URLSearchParams();
+  if (omm) q.set('omm', omm);
+  if (o?.vrijednost !== undefined) q.set('t1', String(Math.floor(o.vrijednost)));
+  if (o?.nt !== undefined) q.set('t2', String(Math.floor(o.nt)));
+  const s = q.toString();
+  return s ? `rezije&${s}` : '';
+}
+
+/** Ispravan format HEP OMM-a (10 znamenki, prve dvije 01–21). */
+export const ispravanOmm = (s: string) => /^(0[1-9]|1\d|20|21)\d{8}$/.test(s.replace(/\s/g, ''));
+/** Naziv broja mjesta za vrstu: struja → OMM, voda → broj vodomjera. */
+export const nazivBrojaMjesta = (r: Pick<Rezija, 'vrsta'>) => (r.vrsta === 'struja' ? 'OMM' : r.vrsta === 'voda' ? 'Vodomjer' : 'Brojilo');
 export const prijavaZa = (r: Rezija) => r.prijavaKome || (r.vrsta === 'struja' ? 'HEP' : r.vrsta === 'voda' ? 'vodovod' : 'distributer');
 
 export interface Podsjetnik {

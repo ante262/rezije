@@ -977,3 +977,10 @@ a.plocica {
 .kopiraj b {
   font-variant-numeric: tabular-nums;
 }
+.upute {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+.upute li {
+  margin: 4px 0;
+}

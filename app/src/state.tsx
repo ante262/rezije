@@ -25,6 +25,8 @@ interface Stanje {
   ponovnoUcitaj: () => Promise<void>;
   preuzmiKopiju: () => void;
   zatvori: () => void;
+  /** čeka da se završe sva spremanja u redu */
+  pricekajSpremanje: () => Promise<void>;
 }
 
 const KLJUC_FILTERA = 'rezije.platitelj';
@@ -107,6 +109,7 @@ export function StanjeProvider(props: { izvor: Izvor; pocetni: Podaci; zatvori: 
       if (props.izvor.vrsta === 'preuzimanje') setStatus({ vrsta: 'spremno' });
     },
     zatvori: props.zatvori,
+    pricekajSpremanje: () => red.current,
   };
   return <Ctx.Provider value={vrijednost}>{props.children}</Ctx.Provider>;
 }
