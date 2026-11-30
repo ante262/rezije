@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Režije → HEP dostava očitanja
 // @namespace    rezije
-// @version      1.1
+// @version      1.2
 // @description  Na HEP Moja mreža popuni OMM i stanja tarifa koje pošalje aplikacija Režije. "Dostavi" i "Pošalji" klikaš sam.
 // @match        https://mojamreza.hep.hr/*
 // @grant        none
@@ -27,7 +27,7 @@
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   };
-  const vidljiv = (el) => !!el && el.offsetParent !== null;
+  const vidljiv = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 
   const traka = document.createElement('div');
   traka.style.cssText =
@@ -43,7 +43,11 @@
   if (ommPolje && omm) {
     postavi(ommPolje, omm);
     ommPolje.scrollIntoView({ block: 'center' });
-    poruka(t1 ? 'OMM je upisan. Klikni "Dostavi", a stanja tarifa upisat ću nakon toga.' : 'OMM je upisan. Klikni "Dostavi".');
+    poruka(
+      t1
+        ? `OMM je upisan. Klikni "Dostavi", a zatim upisujem tarifa 1 = ${t1}${t2 ? `, tarifa 2 = ${t2}` : ''}.`
+        : 'OMM je upisan, ali aplikacija nije poslala stanja brojila (nema očitanja za ovaj mjesec). Upiši očitanje u aplikaciji pa ponovno otvori HEP.',
+    );
   }
   if (!t1) return;
 
