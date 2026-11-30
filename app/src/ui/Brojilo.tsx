@@ -316,7 +316,7 @@ export function BrojiloStranica(props: { r: Rezija }) {
         </button>
         )}
         {!smece && linkPrijave(r) && (
-          <a className="plocica klik" {...vanjskiLink(linkPrijave(r, zadnje && !zadnje.prijavljeno ? zadnje : undefined, { firefox: jeAndroid() && hepUFirefoxu() })!)}>
+          <a className="plocica klik" {...vanjskiLink(linkPrijave(r, zadnje && mjesec(zadnje.datum) === sada ? zadnje : undefined, { firefox: jeAndroid() && hepUFirefoxu() })!)}>
             <span className="plocica-naslov">Prijava očitanja</span>
             <span className="plocica-broj">{prijavaZa(r)} ↗</span>
             <span className="plocica-opis">
