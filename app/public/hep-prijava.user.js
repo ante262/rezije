@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Režije → HEP dostava očitanja
 // @namespace    rezije
-// @version      1.2
+// @version      1.3
 // @description  Na HEP Moja mreža popuni OMM i stanja tarifa koje pošalje aplikacija Režije. "Dostavi" i "Pošalji" klikaš sam.
 // @match        https://mojamreza.hep.hr/*
 // @grant        none
@@ -29,25 +29,10 @@
   };
   const vidljiv = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 
-  const traka = document.createElement('div');
-  traka.style.cssText =
-    'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;padding:12px 14px;border-radius:10px;' +
-    'background:#1f6feb;color:#fff;font:15px/1.35 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3)';
-  const poruka = (t) => {
-    traka.textContent = 'Režije: ' + t;
-    if (!traka.isConnected) document.body.appendChild(traka);
-  };
-  traka.addEventListener('click', () => traka.remove());
-
   const ommPolje = document.getElementById('Provjera_OmmVM_Omm');
   if (ommPolje && omm) {
     postavi(ommPolje, omm);
     ommPolje.scrollIntoView({ block: 'center' });
-    poruka(
-      t1
-        ? `OMM je upisan. Klikni "Dostavi", a zatim upisujem tarifa 1 = ${t1}${t2 ? `, tarifa 2 = ${t2}` : ''}.`
-        : 'OMM je upisan, ali aplikacija nije poslala stanja brojila (nema očitanja za ovaj mjesec). Upiši očitanje u aplikaciji pa ponovno otvori HEP.',
-    );
   }
   if (!t1) return;
 
@@ -71,7 +56,6 @@
     }
     if (upisano1 && (upisano2 || !t2 || Date.now() > doT2)) {
       clearInterval(timer);
-      poruka(`Upisano: tarifa 1 = ${t1}${upisano2 ? `, tarifa 2 = ${t2}` : ''}. Provjeri datum i klikni "Pošalji".`);
     } else if (Date.now() > kraj) clearInterval(timer);
   }, 250);
 })();
