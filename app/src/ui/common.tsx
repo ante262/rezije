@@ -149,3 +149,13 @@ export function PlatiteljOdabir(props: { vrijednost?: string; promjena: (v: stri
     </select>
   );
 }
+
+const KLJUC_HEP_FIREFOX = 'rezije.hepFirefox';
+/** Na Androidu: otvaraj HEP u Firefoxu (postavka po uređaju). */
+export const hepUFirefoxu = () => localStorage.getItem(KLJUC_HEP_FIREFOX) === '1';
+export const postaviHepUFirefoxu = (da: boolean) =>
+  da ? localStorage.setItem(KLJUC_HEP_FIREFOX, '1') : localStorage.removeItem(KLJUC_HEP_FIREFOX);
+export const jeAndroid = () => /Android/i.test(navigator.userAgent);
+/** target za link: intent:// mora ići u istom prozoru da ga Android preda aplikaciji. */
+export const vanjskiLink = (href: string) =>
+  href.startsWith('intent:') ? { href } : { href, target: '_blank', rel: 'noopener noreferrer' };

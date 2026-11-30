@@ -30,6 +30,8 @@ const SHEME: Record<'rezije' | 'placanja' | 'ocitanja' | 'cjenici' | 'vauceri' |
       { kljuc: 'rokOcitanja', naslov: 'Rok očitanja', tip: 'tekst', sirina: 12 },
       { kljuc: 'prijavaKome', naslov: 'Prijava očitanja', tip: 'tekst', sirina: 14 },
       { kljuc: 'prijavaLink', naslov: 'Link za prijavu', tip: 'tekst', sirina: 30 },
+      { kljuc: 'brojMjesta', naslov: 'Broj mjesta / brojila', tip: 'tekst', sirina: 16 },
+      { kljuc: 'sifraPrijave', naslov: 'Šifra za prijavu', tip: 'tekst', sirina: 14 },
       { kljuc: 'napomena', naslov: 'Napomena', tip: 'tekst', sirina: 30 },
     ],
   },

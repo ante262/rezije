@@ -1,11 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { odjava, prijavljeniRacun } from '../storage/onedrive';
 import { imeMjeseca } from '../domain/dates';
 import { useStanje } from '../state';
 import { ZADANO_IME } from '../domain/calc';
-import { BrojUnos, Kartica, Polje } from './common';
+import { BrojUnos, Kartica, Polje, hepUFirefoxu, jeAndroid, postaviHepUFirefoxu } from './common';
 
 export function PostavkeStranica() {
-  const { podaci, izmijeni, izvor, ponovnoUcitaj, preuzmiKopiju, zatvori } = useStanje();
+  const { podaci, izmijeni, izvor, ponovnoUcitaj, preuzmiKopiju, zatvori, pricekajSpremanje } = useStanje();
+  const [racun, setRacun] = useState<string | null>(null);
+  useEffect(() => {
+    if (izvor.vrsta === 'onedrive') prijavljeniRacun().then((a) => setRacun(a?.username ?? null));
+  }, [izvor]);
+  const odjaviSe = async () => {
+    await pricekajSpremanje();
+    await odjava();
+    window.location.reload();
+  };
   const [p, setP] = useState(podaci.postavke);
   const promijenjeno = JSON.stringify(p) !== JSON.stringify(podaci.postavke);
   return (
@@ -15,6 +25,7 @@ export function PostavkeStranica() {
       </div>
       <Kartica naslov="Datoteka s podacima">
         <p>{izvor.opis}</p>
+        {racun && <p className="muted">Prijavljen: {racun}</p>}
         <p className="muted">
           Svi podaci su u jednoj Excel datoteci (listovi Režije, Plaćanja, Očitanja, Cjenici, Vaučeri, Promjene rata, Rasporedi, Postavke). Možeš je otvoriti i u Excelu,
           samo nemoj mijenjati naslove stupaca.
@@ -23,8 +34,10 @@ export function PostavkeStranica() {
           <button onClick={ponovnoUcitaj}>Učitaj ponovno</button>
           <button onClick={preuzmiKopiju}>Preuzmi kopiju</button>
           <button onClick={zatvori}>Promijeni datoteku</button>
+          {izvor.vrsta === 'onedrive' && <button onClick={odjaviSe}>Odjava</button>}
         </div>
       </Kartica>
+      {podaci.rezije.some((r) => r.vrsta === 'struja' && r.aktivna) && <HepKartica />}
       <PlatiteljiKartica />
       <Kartica naslov="Struja: prag potrošnje">
         <p className="muted">
@@ -119,6 +132,39 @@ function PlatiteljiKartica() {
       {duplikat && <p className="greska-tekst">Imena se ne smiju ponavljati.</p>}
       <div className="akcije">
         <button className="primarno" disabled={!promijenjeno || duplikat} onClick={spremi}>Spremi</button>
+      </div>
+    </Kartica>
+  );
+}
+
+function HepKartica() {
+  const skripta = `${import.meta.env.BASE_URL}hep-prijava.user.js`;
+  const [firefox, setFirefox] = useState(hepUFirefoxu);
+  return (
+    <Kartica naslov="HEP: automatsko popunjavanje">
+      <p className="muted">
+        Uz dodatak preglednika za korisničke skripte, gumb „Otvori HEP” sam upiše OMM i nakon klika na „Dostavi” stanja tarifa 1 (VT) i 2 (NT).
+        Tebi ostaju samo klikovi „Dostavi” i „Pošalji”. OMM upiši na režiji Struja.
+      </p>
+      <ol className="muted mali upute">
+        <li>Instaliraj dodatak: na računalu Tampermonkey (Chrome, Edge, Brave, Firefox), na Androidu Firefox + Tampermonkey, na iPhoneu aplikacija Userscripts za Safari.</li>
+        <li>Otvori skriptu ispod u tom pregledniku i potvrdi instalaciju (na Androidu: kopiraj adresu skripte u Firefox).</li>
+        <li>Na Androidu uključi „Otvaraj HEP u Firefoxu”, pa aplikacija može ostati u Braveu ili Chromeu.</li>
+      </ol>
+      <label className="kvacica">
+        <input
+          type="checkbox"
+          checked={firefox}
+          onChange={(e) => {
+            postaviHepUFirefoxu(e.target.checked);
+            setFirefox(e.target.checked);
+          }}
+        />{' '}
+        Otvaraj HEP u Firefoxu (Android, ovaj uređaj){!jeAndroid() && <span className="muted mali"> · ovo nije Android, pa nema učinka</span>}
+      </label>
+      <div className="akcije">
+        <a className="gumb" href={skripta} target="_blank" rel="noopener">Instaliraj skriptu</a>
+        <button onClick={() => navigator.clipboard?.writeText(new URL(skripta, location.href).href)}>Kopiraj adresu skripte</button>
       </div>
     </Kartica>
   );
