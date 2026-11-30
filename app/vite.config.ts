@@ -24,8 +24,14 @@ export default defineConfig({
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'], navigateFallbackDenylist: [/^\/api/, /\.user\.js$/] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png}'],
+        // korisničku skriptu mora preuzeti Tampermonkey s mreže, ne service worker
+        globIgnores: ['**/*.user.js'],
+        navigateFallbackDenylist: [/^\/api/, /\.user\.js$/],
+      },
     }),
   ],
+  define: { __VERZIJA__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'lokalno') },
   server: { port: 5180 },
 });

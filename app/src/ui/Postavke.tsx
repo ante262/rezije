@@ -36,6 +36,7 @@ export function PostavkeStranica() {
           <button onClick={zatvori}>Promijeni datoteku</button>
           {izvor.vrsta === 'onedrive' && <button onClick={odjaviSe}>Odjava</button>}
         </div>
+        <p className="muted mali">Verzija aplikacije: {__VERZIJA__}</p>
       </Kartica>
       {podaci.rezije.some((r) => r.vrsta === 'struja' && r.aktivna) && <HepKartica />}
       <PlatiteljiKartica />
