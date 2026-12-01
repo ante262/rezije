@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
+import { bojaGrupe } from './ui/common';
 import type { Podaci } from './domain/types';
 import type { Izvor } from './storage/izvor';
 import { zapamtiIzvor } from './storage/izvor';
@@ -64,26 +65,43 @@ function Ljuska() {
     window.scrollTo(0, 0);
   };
   const aktivno = (r: Ruta) => r.stranica === ruta.stranica || (r.stranica === 'rezije' && ruta.stranica === 'rezija' && !podaci.rezije.find((x) => x.id === ruta.id && (x.vrsta === 'obrok' || x.vrsta === 'kredit'))) || (r.stranica === 'obroci' && ruta.stranica === 'rezija' && !!podaci.rezije.find((x) => x.id === ruta.id && (x.vrsta === 'obrok' || x.vrsta === 'kredit')));
-  const brzo = podaci.rezije.filter((r) => r.aktivna && (r.vrsta === 'struja' || r.vrsta === 'voda' || r.vrsta === 'smece'));
+  // podizbornik: aktivne režije pod "Režije", obroci i krediti pod "Obroci"
+  const aktivne = podaci.rezije.filter((r) => r.aktivna).sort((a, b) => a.redoslijed - b.redoslijed);
+  const jeObrok = (r: { vrsta: string }) => r.vrsta === 'obrok' || r.vrsta === 'kredit';
+  const podstavke: Partial<Record<Ruta['stranica'], typeof aktivne>> = {
+    rezije: aktivne.filter((r) => !jeObrok(r)),
+    obroci: aktivne.filter(jeObrok),
+  };
 
   return (
     <div className="ljuska">
       <nav className="bocna">
         <div className="logo">Režije</div>
-        {NAV.map((n) => (
-          <a key={n.naziv} href={uHash(n.ruta)} className={aktivno(n.ruta) ? 'aktivno' : ''}>
-            <span aria-hidden className="nav-ikona">{n.ikona}</span>
-            {n.naziv}
-          </a>
-        ))}
-        {brzo.length > 0 && <div className="nav-odjeljak">Brojila</div>}
-        {brzo.map((r) => (
-          <a key={r.id} href={uHash({ stranica: 'rezija', id: r.id })} className={ruta.stranica === 'rezija' && ruta.id === r.id ? 'aktivno' : ''}>
-            <span aria-hidden className="nav-ikona">•</span>
-            {r.naziv}
-          </a>
-        ))}
-        <div className="razmak" />
+        <div className="nav-popis">
+          {NAV.map((n) => (
+            <Fragment key={n.naziv}>
+              <a href={uHash(n.ruta)} className={aktivno(n.ruta) && ruta.stranica !== 'rezija' ? 'aktivno' : aktivno(n.ruta) ? 'roditelj' : ''}>
+                <span aria-hidden className="nav-ikona">{n.ikona}</span>
+                {n.naziv}
+              </a>
+              {(podstavke[n.ruta.stranica]?.length ?? 0) > 0 && (
+                <div className="nav-pod">
+                  {podstavke[n.ruta.stranica]!.map((r) => (
+                    <a
+                      key={r.id}
+                      href={uHash({ stranica: 'rezija', id: r.id })}
+                      className={ruta.stranica === 'rezija' && ruta.id === r.id ? 'aktivno' : ''}
+                      aria-current={ruta.stranica === 'rezija' && ruta.id === r.id ? 'page' : undefined}
+                    >
+                      <span aria-hidden className="tocka" style={{ background: bojaGrupe(podaci, r.grupa) }} />
+                      {r.naziv}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </Fragment>
+          ))}
+        </div>
         <StatusSpremanja />
       </nav>
       <main>
