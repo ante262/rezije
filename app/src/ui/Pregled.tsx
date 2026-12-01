@@ -142,13 +142,8 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
           <span className="plocica-naslov">Ovaj mjesec · {nazivMjeseca(sada)}</span>
           <span className="plocica-broj">{eur(tekuci.ukupno)}</span>
           <span className="plocica-opis">
-            ukupno s procjenama · plaćeno {eur(tekuci.placeno)}
+            procjena za {nazivMjeseca(dodajMjesece(sada, 1))}: {eur(sljedeci.ukupno)}
           </span>
-        </div>
-        <div className="plocica">
-          <span className="plocica-naslov">Sljedeći mjesec · procjena</span>
-          <span className="plocica-broj">{eur(sljedeci.ukupno)}</span>
-          <span className="plocica-opis">{nazivMjeseca(dodajMjesece(sada, 1))}</span>
         </div>
         <div className="plocica">
           <span className="plocica-naslov">Prosjek zadnjih 12 mj.</span>
