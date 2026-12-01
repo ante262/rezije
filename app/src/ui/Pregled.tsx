@@ -58,8 +58,21 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
   });
 
   const ovaj = pregled(odabran);
+  // označene režije za informativni zbroj (vrijedi i kad se promijeni mjesec)
+  const [oznacene, setOznacene] = useState<Set<string>>(() => new Set());
+  const oznaci = (id: string) =>
+    setOznacene((o) => {
+      const n = new Set(o);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const oznaceneStavke = ovaj.stavke.filter((s) => oznacene.has(s.rezija.id));
+  const zbrojOznacenih = round2(oznaceneStavke.reduce((a, s) => a + s.iznos + s.naknada, 0));
+  const sveOznacene = ovaj.stavke.length > 0 && oznaceneStavke.length === ovaj.stavke.length;
   const sljedeci = pregled(dodajMjesece(sada, 1));
   const tekuci = pregled(sada);
+  const neplaceno = tekuci.stavke.filter((s) => s.status === 'ocekivano');
   const prosli12 = rasponMjeseci(dodajMjesece(sada, -12), dodajMjesece(sada, -1)).map((m) => pregled(m).ukupno);
   const raspodjela = imaPlatitelje(podaci) && platitelj === null ? poPlatiteljima(mjesecSvi(odabran), platitelji) : [];
   const prosjek = prosli12.reduce((a, x) => a + x, 0) / Math.max(1, prosli12.length);
@@ -110,11 +123,26 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
       )}
 
       <div className="plocice">
+        <button
+          className="plocica klik istaknuta"
+          onClick={() => {
+            setOdabran(sada);
+            document.getElementById('popis-mjeseca')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+        >
+          <span className="plocica-naslov">Još za platiti · {nazivMjeseca(sada)}</span>
+          <span className="plocica-broj">{eur(tekuci.ocekivano)}</span>
+          <span className="plocica-opis">
+            {neplaceno.length === 0
+              ? 'sve je plaćeno ✓'
+              : `${neplaceno.length} ${neplaceno.length === 1 ? 'račun' : 'računa'}: ${neplaceno.slice(0, 4).map((s) => s.rezija.naziv).join(', ')}${neplaceno.length > 4 ? ` i još ${neplaceno.length - 4}` : ''}`}
+          </span>
+        </button>
         <div className="plocica">
           <span className="plocica-naslov">Ovaj mjesec · {nazivMjeseca(sada)}</span>
           <span className="plocica-broj">{eur(tekuci.ukupno)}</span>
           <span className="plocica-opis">
-            plaćeno {eur(tekuci.placeno)}{tekuci.ocekivano > 0 && <> · još ~{eur(tekuci.ocekivano)}</>}
+            ukupno s procjenama · plaćeno {eur(tekuci.placeno)}
           </span>
         </div>
         <div className="plocica">
@@ -168,6 +196,7 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
         <p className="biljeska">Svjetliji stupci su procjena. Klikni na stupac za detalje mjeseca.</p>
       </Kartica>
 
+      <div id="popis-mjeseca" />
       <Kartica
         naslov={<MjesecBirac mjesec={odabran} promjena={setOdabran} min={prvi} max={zadnji} />}
         akcije={
@@ -176,7 +205,11 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
               <span key={x.platitelj} className="muted">{x.platitelj} <b>{eur(x.mjesec.ukupno)}</b></span>
             ))}
             {ovaj.placeno > 0 && <span>plaćeno <b>{eur(ovaj.placeno)}</b></span>}
-            {ovaj.ocekivano > 0 && <span>očekivano <b>{eur(ovaj.ocekivano)}</b></span>}
+            {ovaj.ocekivano > 0 && (
+              <span>
+                {odabran === sada ? 'još za platiti' : odabran > sada ? 'procjena' : 'očekivano'} <b>{eur(ovaj.ocekivano)}</b>
+              </span>
+            )}
             <span>{platitelj !== null ? `${platitelj} ukupno` : 'ukupno'} <b>{eur(ovaj.ukupno)}</b></span>
             {platitelj !== null && <span className="muted">svi <b>{eur(mjesecSvi(odabran).ukupno)}</b></span>}
           </span>
@@ -186,6 +219,14 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
           <table className="tablica">
             <thead>
               <tr>
+                <th className="oznaci">
+                  <input
+                    type="checkbox"
+                    aria-label="Označi sve"
+                    checked={sveOznacene}
+                    onChange={() => setOznacene(sveOznacene ? new Set() : new Set(ovaj.stavke.map((s) => s.rezija.id)))}
+                  />
+                </th>
                 <th>Režija</th>
                 <th>Status</th>
                 <th className="br">Iznos</th>
@@ -197,7 +238,14 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
             </thead>
             <tbody>
               {ovaj.stavke.map((s) => (
-                <tr key={s.rezija.id} className="klik" onClick={() => props.idi({ stranica: 'rezija', id: s.rezija.id })}>
+                <tr
+                  key={s.rezija.id}
+                  className={`klik${oznacene.has(s.rezija.id) ? ' oznaceno' : ''}`}
+                  onClick={() => props.idi({ stranica: 'rezija', id: s.rezija.id })}
+                >
+                  <td className="oznaci" onClick={(e) => { e.stopPropagation(); oznaci(s.rezija.id); }}>
+                    <input type="checkbox" aria-label={`Označi ${s.rezija.naziv}`} checked={oznacene.has(s.rezija.id)} readOnly tabIndex={-1} />
+                  </td>
                   <td>
                     <span className="tocka" style={{ background: bojaGrupe(podaci, s.rezija.grupa) }} />
                     {s.rezija.naziv}
@@ -221,11 +269,26 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
                 </tr>
               ))}
               {!ovaj.stavke.length && (
-                <tr><td colSpan={7} className="prazno">Nema troškova u ovom mjesecu.</td></tr>
+                <tr><td colSpan={8} className="prazno">Nema troškova u ovom mjesecu.</td></tr>
               )}
             </tbody>
           </table>
         </div>
+        {oznaceneStavke.length > 0 && (
+          <div className="zbroj-oznacenih" role="status">
+            <span>
+              Označeno {oznaceneStavke.length} · zbroj <b>{eur(zbrojOznacenih)}</b>
+              {(() => {
+                const napomene = [
+                  oznaceneStavke.some((s) => s.status === 'ocekivano') && 's procjenama',
+                  oznaceneStavke.some((s) => s.naknada > 0) && 's naknadama',
+                ].filter(Boolean);
+                return napomene.length ? <span className="muted mali"> ({napomene.join(', ')})</span> : null;
+              })()}
+            </span>
+            <button className="tekst-gumb" onClick={() => setOznacene(new Set())}>Poništi</button>
+          </div>
+        )}
       </Kartica>
 
       {placanje && <PlacanjeForma pocetno={placanje} zatvori={() => setPlacanje(null)} />}

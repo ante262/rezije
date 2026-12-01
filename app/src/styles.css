@@ -984,3 +984,70 @@ a.plocica {
 .upute li {
   margin: 4px 0;
 }
+.tablica .oznaci {
+  width: 1%;
+  padding-right: 0;
+  cursor: pointer;
+}
+.tablica .oznaci input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.tablica tr.oznaceno td {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.zbroj-oznacenih {
+  position: sticky;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+@media (max-width: 760px) {
+  /* iznad donje navigacije */
+  .zbroj-oznacenih {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+}
+/* bočni izbornik s podizbornikom režija */
+.nav-popis {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+nav a.roditelj {
+  color: var(--text);
+  font-weight: 600;
+}
+.nav-pod {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 0 6px 19px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+.nav-pod a {
+  gap: 8px;
+  padding: 5px 8px;
+  font-size: 0.875rem;
+}
+.nav-pod .tocka {
+  margin: 0;
+}
