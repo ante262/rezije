@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { kljucOtpada, planiraniOdvozi, propusteniOdvoz, rasporediZa, serijaBrojila, sljedeciOdvoz, vrsteOtpada, type PlaniraniOdvoz } from '../domain/calc';
+import { planiraniOdvozi, propusteniOdvoz, rasporediZa, serijaBrojila, sljedeciOdvoz, vrsteOtpada, type PlaniraniOdvoz } from '../domain/calc';
 import { danas, danUTjednu, danUTjednuInstr, dodajMjesece, eur, imeDana, mjesec, nazivMjeseca, NAZIVI_DANA, prikazDatuma, radniDan, blagdan } from '../domain/dates';
 import { ZADANO_DANA_OBAVIJESTI, type Ocitanje, type Podaci, type Raspored, type Rezija, type VrstaObavijesti } from '../domain/types';
 import { noviId, useStanje } from '../state';
@@ -98,7 +98,6 @@ function RasporedForma(props: { r: Rezija; pocetno: Partial<Raspored>; zatvori: 
   const [u, setU] = useState(props.pocetno);
   const mjesecno = u.nacin === 'mjesecno';
   const ok = !!u.prviOdvoz && (mjesecno ? !!u.danUTjednu && !!u.tjedanUMjesecu : (u.svakihTjedana ?? 0) >= 1);
-  const miješani = kljucOtpada(u.otpad) === '';
   const postojece = [...new Set(podaci.rasporedi.filter((x) => x.rezijaId === props.r.id && x.otpad).map((x) => x.otpad!))];
   const spremi = async () => {
     if (!ok) return;
@@ -126,7 +125,7 @@ function RasporedForma(props: { r: Rezija; pocetno: Partial<Raspored>; zatvori: 
   return (
     <Modal naslov={u.id ? 'Raspored odvoza' : 'Novi raspored odvoza'} zatvori={props.zatvori}>
       <div className="forma">
-        <Polje oznaka="Vrsta otpada" pomoc={miješani ? 'miješani otpad: broji se u račun' : 'ne naplaćuje se, samo obavijest'}>
+        <Polje oznaka="Vrsta otpada">
           <input list="vrste-otpada" value={u.otpad ?? ''} placeholder="miješani" onChange={(e) => setU({ ...u, otpad: e.target.value })} />
           <datalist id="vrste-otpada">
             {[...new Set(['Plastika', 'Papir', ...postojece])].map((x) => <option key={x} value={x} />)}
@@ -134,8 +133,8 @@ function RasporedForma(props: { r: Rezija; pocetno: Partial<Raspored>; zatvori: 
         </Polje>
         <Polje oznaka="Ponavljanje">
           <select value={mjesecno ? 'mjesecno' : 'tjedno'} onChange={(e) => setU({ ...u, nacin: e.target.value === 'mjesecno' ? 'mjesecno' : undefined, tjedanUMjesecu: u.tjedanUMjesecu ?? 3, danUTjednu: u.danUTjednu ?? (u.prviOdvoz ? danUTjednu(u.prviOdvoz) : 4) })}>
-            <option value="tjedno">svakih N tjedana</option>
-            <option value="mjesecno">jednom mjesečno (npr. treći četvrtak)</option>
+            <option value="tjedno">tjedno</option>
+            <option value="mjesecno">mjesečno</option>
           </select>
         </Polje>
         {mjesecno ? (
@@ -156,7 +155,7 @@ function RasporedForma(props: { r: Rezija; pocetno: Partial<Raspored>; zatvori: 
           </>
         ) : (
           <>
-            <Polje oznaka="Prvi odvoz po ovom rasporedu" pomoc={u.prviOdvoz ? `${imeDana(u.prviOdvoz)} — odvoz je ${danUTjednuInstr(u.prviOdvoz)}` : 'određuje i dan u tjednu'}>
+            <Polje oznaka="Prvi odvoz" pomoc={u.prviOdvoz ? imeDana(u.prviOdvoz) : undefined}>
               <input type="date" value={u.prviOdvoz ?? ''} onChange={(e) => setU({ ...u, prviOdvoz: e.target.value })} />
             </Polje>
             <Polje oznaka="Svakih koliko tjedana">
@@ -166,13 +165,13 @@ function RasporedForma(props: { r: Rezija; pocetno: Partial<Raspored>; zatvori: 
         )}
         <Polje oznaka="Obavijest">
           <select value={u.obavijest ?? 'do-roka'} onChange={(e) => setU({ ...u, obavijest: e.target.value as VrstaObavijesti })}>
-            <option value="do-roka">do dana odvoza (sljedeći dan nestaje)</option>
-            <option value="trajna">dok ne upišem ili sakrijem (nakon odvoza crveno)</option>
+            <option value="do-roka">do odvoza</option>
+            <option value="trajna">nakon odvoza</option>
             <option value="ne">bez obavijesti</option>
           </select>
         </Polje>
         {(u.obavijest ?? 'do-roka') !== 'ne' && (
-          <Polje oznaka="Koliko dana prije" pomoc="plavo od tog dana, žuto na dan odvoza">
+          <Polje oznaka="Koliko dana prije">
             <BrojUnos vrijednost={u.obavijestDana} placeholder={String(ZADANO_DANA_OBAVIJESTI)} promjena={(v) => setU({ ...u, obavijestDana: v })} />
           </Polje>
         )}
@@ -181,9 +180,6 @@ function RasporedForma(props: { r: Rezija; pocetno: Partial<Raspored>; zatvori: 
         </Polje>
       </div>
       {primjer.length > 0 && <p className="biljeska">Sljedeći odvozi: {primjer.map((x) => opisOdvoza(x)).join(' · ')}</p>}
-      <p className="biljeska">
-        Ako je dan odvoza blagdan ili neradni dan, odvoz je sljedeći radni dan. Stari raspored iste vrste otpada vrijedi do početka novog.
-      </p>
       <footer className="modal-podnozje">
         {u.id && <button className="opasno" onClick={obrisi}>Obriši</button>}
         <span className="razmak" />
@@ -268,14 +264,14 @@ export function OdvoziKartice(props: { r: Rezija }) {
         naslov="Raspored odvoza"
         akcije={
           <>
-            <button onClick={() => setRaspored({ otpad: 'Plastika', nacin: 'mjesecno', tjedanUMjesecu: 3, danUTjednu: 4, prviOdvoz: danas(), svakihTjedana: 1 })}>+ Plastika / papir</button>
+            <button onClick={() => setRaspored({ otpad: 'Plastika', nacin: 'mjesecno', tjedanUMjesecu: 1, danUTjednu: danUTjednu(danas()), prviOdvoz: danas(), svakihTjedana: 1 })}>+ Plastika / papir</button>
             <button onClick={() => setRaspored({ prviOdvoz: sljedeciOdvoz(podaci, r.id, danas())?.planirano ?? danas(), svakihTjedana: trenutni?.svakihTjedana ?? 1 })}>
               {rasporedi.length ? 'Promijeni dan' : '+ Raspored'}
             </button>
           </>
         }
       >
-        {!vrste.length && <p className="muted">Upiši dan odvoza (npr. srijedom) da aplikacija pokaže sljedeći odvoz i procijeni broj odvoza u mjesecu.</p>}
+        {!vrste.length && <p className="muted">Nema rasporeda.</p>}
         {vrste.map((otpad) => {
           const rs = rasporediZa(podaci, r.id, otpad);
           const vazeci = rs.filter((x) => x.prviOdvoz <= danas()).pop();
@@ -283,7 +279,7 @@ export function OdvoziKartice(props: { r: Rezija }) {
           return (
             <div key={otpad || 'mijesani'} className="grupa-rasporeda">
               <p className="oznaka">
-                {otpad || 'Miješani otpad'} <span className="muted mali">{otpad ? '· ne naplaćuje se' : '· broji se u račun'}</span>
+                {otpad || 'Miješani otpad'}
                 {sljedeci && <span className="muted mali"> · sljedeći {opisOdvoza(sljedeci)}</span>}
               </p>
               {[...rs].reverse().map((x) => (
