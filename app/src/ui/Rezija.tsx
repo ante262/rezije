@@ -195,13 +195,13 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
           <>
             <Polje oznaka="Obavijest o plaćanju" pomoc={r.danPlacanja ? undefined : 'treba upisati dan plaćanja'}>
               <select value={r.obavijest ?? 'trajna'} onChange={(e) => setR({ ...r, obavijest: e.target.value as VrstaObavijesti })}>
-                <option value="trajna">dok ne platim ili sakrijem (nakon roka crveno)</option>
-                <option value="do-roka">samo do dana roka</option>
+                <option value="do-roka">do roka</option>
+                <option value="trajna">nakon roka</option>
                 <option value="ne">bez obavijesti</option>
               </select>
             </Polje>
             {(r.obavijest ?? 'trajna') !== 'ne' && (
-              <Polje oznaka="Koliko dana prije" pomoc="plavo od tog dana, žuto na dan roka">
+              <Polje oznaka="Koliko dana prije">
                 <BrojUnos vrijednost={r.obavijestDana} placeholder={String(ZADANO_DANA_OBAVIJESTI)} promjena={(v) => setR({ ...r, obavijestDana: v })} />
               </Polje>
             )}
