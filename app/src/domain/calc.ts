@@ -1,8 +1,9 @@
 import {
   blagdan, brojMjeseca, daniUMjesecu, datumPlusMjeseci, datumUMjesecu, dodajDane, dodajMjesece, mjesec, rasponMjeseci, round2,
-  sljedeciRadniDan, xround,
+  ntiDanUMjesecu, sljedeciRadniDan, xround,
 } from './dates';
 import type { Ocitanje, Placanje, Podaci, PromjenaRate, Raspored, Rezija, StavkaCjenika } from './types';
+import { ZADANO_DANA_OBAVIJESTI } from './types';
 
 // ---------------------------------------------------------------- cjenici
 
@@ -242,29 +243,52 @@ export interface PlaniraniOdvoz {
   pomak?: string;
 }
 
-export const rasporediZa = (p: Podaci, rezijaId: string): Raspored[] =>
-  p.rasporedi.filter((x) => x.rezijaId === rezijaId).sort((a, b) => (a.prviOdvoz < b.prviOdvoz ? -1 : 1));
+/** Ključ vrste otpada: '' = miješani (naplaćuje se), inače npr. 'plastika'. */
+export const kljucOtpada = (otpad: string | undefined) => (otpad ?? '').trim().toLowerCase();
 
-/** Planirani odvozi između datuma (uključivo), po rasporedima koji tada vrijede. */
-export function planiraniOdvozi(p: Podaci, rezijaId: string, od: string, doD: string): PlaniraniOdvoz[] {
-  const rs = rasporediZa(p, rezijaId);
+/** Rasporedi jedne vrste otpada (zadano miješani), po datumu početka. */
+export const rasporediZa = (p: Podaci, rezijaId: string, otpad = ''): Raspored[] =>
+  p.rasporedi
+    .filter((x) => x.rezijaId === rezijaId && kljucOtpada(x.otpad) === kljucOtpada(otpad))
+    .sort((a, b) => (a.prviOdvoz < b.prviOdvoz ? -1 : 1));
+
+/** Vrste otpada s rasporedom: miješani ('') prvi, zatim ostale po nazivu (izvorni naziv). */
+export function vrsteOtpada(p: Podaci, rezijaId: string): string[] {
+  const m = new Map<string, string>();
+  for (const x of p.rasporedi) if (x.rezijaId === rezijaId && !m.has(kljucOtpada(x.otpad))) m.set(kljucOtpada(x.otpad), x.otpad?.trim() ?? '');
+  return [...m.entries()].sort((a, b) => (a[0] === '' ? -1 : b[0] === '' ? 1 : a[0].localeCompare(b[0]))).map((x) => x[1]);
+}
+
+/** Planirani odvozi između datuma (uključivo), po rasporedima koji tada vrijede (jedna vrsta otpada). */
+export function planiraniOdvozi(p: Podaci, rezijaId: string, od: string, doD: string, otpad = ''): PlaniraniOdvoz[] {
+  const rs = rasporediZa(p, rezijaId, otpad);
   const out: PlaniraniOdvoz[] = [];
+  const dodaj = (d: string) => {
+    const stvarni = sljedeciRadniDan(d);
+    if (stvarni < od || stvarni > doD) return;
+    out.push({ planirano: d, datum: stvarni, pomak: stvarni !== d ? blagdan(d) ?? 'vikend' : undefined });
+  };
   rs.forEach((r, i) => {
     const kraj = rs[i + 1]?.prviOdvoz;
-    const korak = 7 * Math.max(1, r.svakihTjedana || 1);
-    for (let d = r.prviOdvoz; (!kraj || d < kraj) && d <= doD; d = dodajDane(d, korak)) {
-      const stvarni = sljedeciRadniDan(d);
-      if (stvarni < od || stvarni > doD) continue;
-      out.push({ planirano: d, datum: stvarni, pomak: stvarni !== d ? blagdan(d) ?? 'vikend' : undefined });
+    if (r.nacin === 'mjesecno' && r.danUTjednu) {
+      for (let m = mjesec(r.prviOdvoz); m <= mjesec(doD); m = dodajMjesece(m, 1)) {
+        const d = ntiDanUMjesecu(m, r.tjedanUMjesecu ?? 1, r.danUTjednu);
+        if (d < r.prviOdvoz) continue;
+        if (kraj && d >= kraj) break;
+        dodaj(d);
+      }
+      return;
     }
+    const korak = 7 * Math.max(1, r.svakihTjedana || 1);
+    for (let d = r.prviOdvoz; (!kraj || d < kraj) && d <= doD; d = dodajDane(d, korak)) dodaj(d);
   });
   return out;
 }
 
 /** Sljedeći odvoz od danas (uključivo), preskačući one koji su već upisani. */
-export function sljedeciOdvoz(p: Podaci, rezijaId: string, danasD: string): PlaniraniOdvoz | undefined {
+export function sljedeciOdvoz(p: Podaci, rezijaId: string, danasD: string, otpad = ''): PlaniraniOdvoz | undefined {
   const upisani = new Set(p.ocitanja.filter((x) => x.rezijaId === rezijaId && x.vrsta === 'odvoz').map((x) => x.datum));
-  return planiraniOdvozi(p, rezijaId, danasD, dodajDane(danasD, 70)).find((x) => !upisani.has(x.datum));
+  return planiraniOdvozi(p, rezijaId, danasD, dodajDane(danasD, 70), otpad).find((x) => kljucOtpada(otpad) !== '' || !upisani.has(x.datum));
 }
 
 /** Zadnji planirani odvoz do danas koji još nije upisan (prijedlog za "Dodaj odvoz"). */
@@ -364,6 +388,98 @@ export function podsjetnici(p: Podaci, danasD: string): Podsjetnik[] {
   return out;
 }
 
+// ---------------------------------------------------------------- obavijesti (odvoz, plaćanje)
+
+export interface Obavijest {
+  /** za skrivanje (sadrži datum ili mjesec roka) */
+  kljuc: string;
+  vrsta: 'odvoz' | 'placanje';
+  rezija: Rezija;
+  /** datum roka (odvoza ili plaćanja) */
+  rok: string;
+  /** plava = uskoro, zuta = danas, crvena = rok je prošao */
+  boja: 'plava' | 'zuta' | 'crvena';
+  /** odvoz: naziv vrste otpada ('' = miješani) */
+  otpad?: string;
+  odvoz?: PlaniraniOdvoz;
+  /** plaćanje: mjesec za koji se plaća */
+  mjesec?: string;
+}
+
+const bojaRoka = (rok: string, danasD: string): Obavijest['boja'] => (rok > danasD ? 'plava' : rok === danasD ? 'zuta' : 'crvena');
+
+/** Rasporedi koji vrijede danas (ili prvi budući) određuju postavke obavijesti za vrstu otpada. */
+const vazeciRaspored = (rs: Raspored[], danasD: string) => rs.filter((x) => x.prviOdvoz <= danasD).pop() ?? rs[0];
+
+/** Rok plaćanja u mjesecu (dan plaćanja, najviše zadnji dan mjeseca). */
+export const rokPlacanja = (r: Rezija, m: string) => datumUMjesecu(m, Math.min(r.danPlacanja ?? 1, daniUMjesecu(m)));
+
+/**
+ * Obavijesti za danas.
+ * Odvoz: od N dana prije (plavo), na dan odvoza (žuto); "trajna" ostaje i nakon toga (crveno)
+ * dok se odvoz ne upiše ili obavijest ne sakrije.
+ * Plaćanje (režije s danom plaćanja): isto, a rješava ga plaćanje u tom razdoblju.
+ */
+export function obavijesti(p: Podaci, danasD: string): Obavijest[] {
+  const skrivene = new Set(p.postavke.skriveneObavijesti);
+  const out: Obavijest[] = [];
+  const M0 = mjesec(danasD);
+  for (const r of p.rezije) {
+    if (!r.aktivna || r.vrsta === 'jednokratno') continue;
+    // odvozi
+    if (r.vrsta === 'smece') {
+      const upisani = new Set(p.ocitanja.filter((x) => x.rezijaId === r.id && x.vrsta === 'odvoz').map((x) => x.datum));
+      for (const otpad of vrsteOtpada(p, r.id)) {
+        const ras = vazeciRaspored(rasporediZa(p, r.id, otpad), danasD);
+        const vrsta = ras?.obavijest ?? 'do-roka';
+        if (!ras || vrsta === 'ne') continue;
+        const n = ras.obavijestDana ?? ZADANO_DANA_OBAVIJESTI;
+        const k = kljucOtpada(otpad);
+        const x = planiraniOdvozi(p, r.id, vrsta === 'trajna' ? dodajDane(danasD, -14) : danasD, dodajDane(danasD, n), otpad).find(
+          (o) => !skrivene.has(`o:${r.id}:${k}:${o.datum}`) && (k !== '' || !upisani.has(o.datum)),
+        );
+        if (x) out.push({ kljuc: `o:${r.id}:${k}:${x.datum}`, vrsta: 'odvoz', rezija: r, rok: x.datum, boja: bojaRoka(x.datum, danasD), otpad, odvoz: x });
+      }
+    }
+    // plaćanja
+    if (!r.danPlacanja) continue;
+    const vrsta = r.obavijest ?? 'trajna';
+    if (vrsta === 'ne') continue;
+    const n = r.obavijestDana ?? ZADANO_DANA_OBAVIJESTI;
+    const plan = r.vrsta === 'obrok' || r.vrsta === 'kredit' ? planOtplate(r, p.promjeneRata) : undefined;
+    const mjeseci = [-1, 0, 1].map((k) => dodajMjesece(M0, k)).filter((m) => !plan || plan.some((x) => x.mjesec === m));
+    if (!mjeseci.length) continue;
+    // plaćanja se dodjeljuju redom najranijem neplaćenom roku (i zakašnjela plaćanja)
+    const roci = mjeseci.map((m) => ({ m, rok: rokPlacanja(r, m), placeno: false }));
+    const pl = p.placanja
+      .filter((x) => x.rezijaId === r.id && x.datum >= dodajDane(roci[0].rok, -15))
+      .sort((a, b) => (a.datum < b.datum ? -1 : 1));
+    for (const x of pl) {
+      // plaćanje vrijedi za rok najviše 15 dana unaprijed (dva plaćanja u istom mjesecu ne pokrivaju sljedeći)
+      const z = roci.find((q) => !q.placeno && x.datum >= dodajDane(q.rok, -15));
+      if (z) z.placeno = true;
+    }
+    for (const q of roci) {
+      if (q.placeno || dodajDane(q.rok, -n) > danasD || (vrsta === 'do-roka' && q.rok < danasD)) continue;
+      const kljuc = `p:${r.id}:${q.m}`;
+      if (skrivene.has(kljuc)) continue;
+      out.push({ kljuc, vrsta: 'placanje', rezija: r, rok: q.rok, boja: bojaRoka(q.rok, danasD), mjesec: q.m });
+    }
+  }
+  const red = { crvena: 0, zuta: 1, plava: 2 };
+  return out.sort((a, b) => red[a.boja] - red[b.boja] || (a.rok < b.rok ? -1 : a.rok > b.rok ? 1 : 0));
+}
+
+/** Dodaj ključ sakrivene obavijesti; stari ključevi (stariji od ~3 mjeseca) se brišu. */
+export function sakrijObavijest(skrivene: string[], kljuc: string, danasD: string): string[] {
+  const granica = dodajDane(danasD, -100);
+  const svjez = (k: string) => {
+    const d = k.split(':').pop() ?? '';
+    return (d.length === 7 ? `${d}-28` : d) >= granica;
+  };
+  return [...new Set([...skrivene.filter(svjez), kljuc])];
+}
+
 export interface Opcije {
   /** trenutni mjesec (za procjene) */
   sada: string;
@@ -395,7 +511,7 @@ export function serijaBrojila(p: Podaci, r: Rezija, o: Opcije): MjesecPotrosnje[
 
   const out: MjesecPotrosnje[] = [];
   const poMj = new Map<string, MjesecPotrosnje>();
-  const imaRaspored = r.vrsta === 'smece' && p.rasporedi.some((x) => x.rezijaId === r.id);
+  const imaRaspored = r.vrsta === 'smece' && rasporediZa(p, r.id).length > 0;
   for (const m of rasponMjeseci(prvi, kraj)) {
     let e = mjeseci.get(m);
     // smeće s rasporedom: tekući i budući mjeseci = planirani odvozi (ili više ako je upisano više)
@@ -578,6 +694,7 @@ export function ocekivano(p: Podaci, r: Rezija, M: string, sada: string, serije:
       if (!e || e.zaPlatiti === undefined) {
         // nema cjenika – zadnji plaćeni iznos
         const z = p.placanja.filter((x) => x.rezijaId === r.id).sort((a, b) => (a.datum < b.datum ? -1 : 1)).pop();
+        if (r.zadaniIznos !== undefined) return { iznos: r.zadaniIznos, napomena: 'zadani iznos' };
         return z ? { iznos: z.iznos, napomena: 'kao zadnji račun' } : undefined;
       }
       const opis =
@@ -593,6 +710,7 @@ export function ocekivano(p: Podaci, r: Rezija, M: string, sada: string, serije:
       return { iznos: round2(rate.reduce((a, x) => a + x.iznos, 0)), napomena };
     }
     case 'jednostavna': {
+      if (r.zadaniIznos !== undefined) return { iznos: r.zadaniIznos, napomena: 'zadani iznos' };
       const pl = p.placanja.filter((x) => x.rezijaId === r.id).sort((a, b) => (a.datum < b.datum ? -1 : 1));
       if (!pl.length) return undefined;
       const ref = M < sada ? M : sada;

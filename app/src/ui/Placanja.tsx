@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { imaPlatitelje, platiteljPlacanja, vauceriZa, zadaniPlatitelj, type FilterPlatitelja } from '../domain/calc';
+import { imaPlatitelje, ocekivano, platiteljPlacanja, vauceriZa, zadaniPlatitelj, type FilterPlatitelja } from '../domain/calc';
 import { danas, dodajMjesece, eur, mjesec, nazivMjeseca, prikazDatuma, round2 } from '../domain/dates';
-import type { Placanje } from '../domain/types';
+import type { Placanje, Rezija } from '../domain/types';
 import { noviId, useStanje } from '../state';
 import { BrojUnos, Modal, PlatiteljOdabir, Polje } from './common';
 
@@ -9,8 +9,10 @@ const oblikPlacanja = (n: number) =>
   n % 10 === 1 && n % 100 !== 11 ? 'upisano plaćanje' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'upisana plaćanja' : 'upisanih plaćanja';
 
 export function PlacanjeForma(props: { pocetno?: Partial<Placanje>; zatvori: () => void }) {
-  const { podaci, izmijeni, serije } = useStanje();
+  const { podaci, izmijeni, serije, sada } = useStanje();
   const uredivanje = !!props.pocetno?.id;
+  // prijedlog iznosa: rata (obrok/kredit), izračun (brojila), zadani iznos ili zadnji račun
+  const predlozeno = (r: Rezija, datum: string) => ocekivano(podaci, r, mjesec(datum), sada, serije)?.iznos;
   const [p, setP] = useState<Partial<Placanje>>(() => {
     const datum = props.pocetno?.datum ?? danas();
     const r = podaci.rezije.find((x) => x.id === props.pocetno?.rezijaId);
@@ -26,6 +28,7 @@ export function PlacanjeForma(props: { pocetno?: Partial<Placanje>; zatvori: () 
         pocetno.iznos ??= e.zaPlatiti;
       }
     }
+    if (r && pocetno.iznos === undefined && !pocetno.id) pocetno.iznos = predlozeno(r, datum);
     if (r && pocetno.naknada === undefined && !pocetno.id) {
       pocetno.naknada = podaci.placanja.filter((x) => x.rezijaId === r.id).sort((a, b) => (a.datum < b.datum ? 1 : -1))[0]?.naknada;
     }
@@ -66,6 +69,10 @@ export function PlacanjeForma(props: { pocetno?: Partial<Placanje>; zatvori: () 
         const v = vauceriZa(podaci, r!.id, mjesec(n.datum ?? danas()));
         n.vauceri = v.komada || undefined;
         if (!rucniIznos) n.iznos = round2(Math.max(0, e.racun - v.komada * v.iznos));
+      } else if (r && izmjena.rezijaId && !uredivanje && !rucniIznos) {
+        n.racun = undefined;
+        n.vauceri = undefined;
+        n.iznos = predlozeno(r, n.datum ?? danas());
       }
       const zadnje = podaci.placanja.filter((x) => x.rezijaId === n.rezijaId).sort((a, b) => (a.datum < b.datum ? 1 : -1))[0];
       if (izmjena.rezijaId && n.naknada === undefined && zadnje?.naknada) n.naknada = zadnje.naknada;

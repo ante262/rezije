@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { HEP_PRIJAVA, imaPlatitelje, ispravanOmm, nazivBrojaMjesta, otvorenPlan, planOtplate, prijavaZa, rokOcitanja, rokUTekst, rataZa, stanjeOtplate } from '../domain/calc';
 import { brojMjeseca, danas, dodajMjesece, eur, godina, mjesec, nazivMjeseca, prikazDatuma, round2 } from '../domain/dates';
-import { VRSTE, type PromjenaRate, type Rezija, type Vaucer, type Vrsta } from '../domain/types';
+import { VRSTE, ZADANO_DANA_OBAVIJESTI, type VrstaObavijesti, type PromjenaRate, type Rezija, type Vaucer, type Vrsta } from '../domain/types';
 import { noviId, useStanje } from '../state';
 import { BrojUnos, Kartica, Modal, Oznaka, PlatiteljOdabir, Polje } from './common';
 import { BrojiloStranica } from './Brojilo';
+import { Podsjetnici } from './Podsjetnici';
 import { CjenikKartica } from './Cjenik';
 import { GodisnjiGraf } from './Grafovi';
 import { PlacanjeForma, PopisPlacanja } from './Placanja';
@@ -27,7 +28,16 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
   const [krajPo, setKrajPo] = useState<'broj' | 'datum'>(props.pocetno?.zadnjaRata && !props.pocetno?.brojRata ? 'datum' : 'broj');
   const plan = r.vrsta === 'obrok' || r.vrsta === 'kredit';
   const grupe = [...new Set(podaci.rezije.map((x) => x.grupa))];
-  const ok = r.naziv?.trim() && r.vrsta && (!plan || (r.iznosRate && r.prvaRata));
+  // obrok: unos iznosa rate ili ukupnog iznosa (rata = ukupno / broj rata)
+  const [unosPo, setUnosPo] = useState<'rata' | 'ukupno'>('rata');
+  const [ukupno, setUkupno] = useState<number | undefined>(undefined);
+  const brojRataPlana =
+    plan && r.prvaRata && (krajPo === 'broj' ? r.brojRata : r.zadnjaRata)
+      ? planOtplate({ ...(r as Rezija), iznosRate: 1, brojRata: krajPo === 'broj' ? r.brojRata : undefined, zadnjaRata: krajPo === 'datum' ? r.zadnjaRata : undefined }, []).length
+      : 0;
+  const iznosRate = plan && unosPo === 'ukupno' ? (ukupno && brojRataPlana ? round2(ukupno / brojRataPlana) : undefined) : r.iznosRate;
+  const imaIznos = !plan && r.vrsta !== 'jednokratno';
+  const ok = r.naziv?.trim() && r.vrsta && (!plan || (iznosRate && r.prvaRata));
 
   const spremi = async () => {
     if (!ok) return;
@@ -43,12 +53,15 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
       grupa: r.grupa?.trim() || 'Ostalo',
       aktivna: r.aktivna ?? true,
       redoslijed: r.redoslijed ?? Math.max(0, ...podaci.rezije.map((x) => x.redoslijed)) + 1,
-      iznosRate: plan ? r.iznosRate : undefined,
+      iznosRate: plan ? iznosRate : undefined,
+      zadaniIznos: imaIznos ? r.zadaniIznos : undefined,
       prvaRata: plan ? r.prvaRata : undefined,
       brojRata: plan && krajPo === 'broj' ? r.brojRata : undefined,
       zadnjaRata: plan && krajPo === 'datum' ? r.zadnjaRata : undefined,
       danPlacanja: r.danPlacanja ?? (plan && r.prvaRata ? Number(r.prvaRata.slice(8, 10)) : undefined),
       platitelj: r.platitelj || undefined,
+      obavijest: r.vrsta !== 'jednokratno' && r.obavijest && r.obavijest !== 'trajna' ? r.obavijest : undefined,
+      obavijestDana: r.vrsta !== 'jednokratno' ? r.obavijestDana : undefined,
       rokOcitanja: r.rokOcitanja?.trim() || undefined,
       prijavaKome: r.prijavaKome?.trim() || undefined,
       prijavaLink: r.prijavaLink?.trim() || undefined,
@@ -56,8 +69,21 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
       sifraPrijave: r.sifraPrijave?.trim() || undefined,
       napomena: r.napomena?.trim() || undefined,
     };
+    // ukupan iznos podijeljen na rate: zadnja rata pokrije razliku od zaokruživanja
+    let zadnja: PromjenaRate | undefined;
+    if (r.vrsta === 'obrok' && unosPo === 'ukupno' && ukupno && iznosRate && brojRataPlana > 1) {
+      const ostatak = round2(ukupno - iznosRate * (brojRataPlana - 1));
+      if (ostatak !== iznosRate) {
+        const plan = planOtplate(zapis, []);
+        zadnja = { id: noviId('pr'), rezijaId: id, vrijediOd: plan[plan.length - 1].mjesec, iznos: ostatak, napomena: 'zadnja rata (zaokruživanje)' };
+      }
+    }
     props.zatvori();
-    await izmijeni((d) => ({ ...d, rezije: novo ? [...d.rezije, zapis] : d.rezije.map((x) => (x.id === zapis.id ? zapis : x)) }));
+    await izmijeni((d) => ({
+      ...d,
+      rezije: novo ? [...d.rezije, zapis] : d.rezije.map((x) => (x.id === zapis.id ? zapis : x)),
+      promjeneRata: zadnja ? [...d.promjeneRata, zadnja] : d.promjeneRata,
+    }));
     props.nakon?.(zapis.id);
   };
 
@@ -78,9 +104,11 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
   };
 
   const pregledPlana =
-    plan && r.iznosRate && r.prvaRata
-      ? planOtplate({ ...(r as Rezija), brojRata: krajPo === 'broj' ? r.brojRata : undefined, zadnjaRata: krajPo === 'datum' ? r.zadnjaRata : undefined }, podaci.promjeneRata)
+    plan && iznosRate && r.prvaRata
+      ? planOtplate({ ...(r as Rezija), iznosRate, brojRata: krajPo === 'broj' ? r.brojRata : undefined, zadnjaRata: krajPo === 'datum' ? r.zadnjaRata : undefined }, podaci.promjeneRata)
       : [];
+  if (r.vrsta === 'obrok' && unosPo === 'ukupno' && ukupno && iznosRate && pregledPlana.length > 1)
+    pregledPlana[pregledPlana.length - 1] = { ...pregledPlana[pregledPlana.length - 1], iznos: round2(ukupno - iznosRate * (pregledPlana.length - 1)) };
   const otvoren = plan && !(krajPo === 'broj' ? r.brojRata : r.zadnjaRata);
 
   return (
@@ -102,9 +130,39 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
         </Polje>
         {plan && (
           <>
-            <Polje oznaka="Iznos rate (€)" pomoc={!novo && podaci.promjeneRata.some((x) => x.rezijaId === r.id) ? 'početni iznos, promjene su na stranici kredita' : undefined}>
-              <BrojUnos vrijednost={r.iznosRate} promjena={(v) => setR({ ...r, iznosRate: v })} />
-            </Polje>
+            {r.vrsta === 'obrok' && (
+              <Polje oznaka="Unosim">
+                <select
+                  value={unosPo}
+                  onChange={(e) => {
+                    const v = e.target.value as 'rata' | 'ukupno';
+                    if (v === 'rata' && iznosRate) setR({ ...r, iznosRate });
+                    setUnosPo(v);
+                  }}
+                >
+                  <option value="rata">iznos rate</option>
+                  <option value="ukupno">ukupan iznos (podijeli na rate)</option>
+                </select>
+              </Polje>
+            )}
+            {unosPo === 'ukupno' && r.vrsta === 'obrok' ? (
+              <Polje
+                oznaka="Ukupan iznos (€)"
+                pomoc={
+                  iznosRate
+                    ? brojRataPlana > 1 && round2(ukupno! - iznosRate * (brojRataPlana - 1)) !== iznosRate
+                      ? `${brojRataPlana - 1} × ${eur(iznosRate)} + zadnja ${eur(round2(ukupno! - iznosRate * (brojRataPlana - 1)))}`
+                      : `rata ${eur(iznosRate)} × ${brojRataPlana}`
+                    : 'upiši i broj rata ili datum zadnje rate'
+                }
+              >
+                <BrojUnos vrijednost={ukupno} promjena={setUkupno} />
+              </Polje>
+            ) : (
+              <Polje oznaka="Iznos rate (€)" pomoc={!novo && podaci.promjeneRata.some((x) => x.rezijaId === r.id) ? 'početni iznos, promjene su na stranici kredita' : undefined}>
+                <BrojUnos vrijednost={r.iznosRate} promjena={(v) => setR({ ...r, iznosRate: v })} />
+              </Polje>
+            )}
             <Polje oznaka="Prva rata">
               <input type="date" value={r.prvaRata ?? ''} onChange={(e) => setR({ ...r, prvaRata: e.target.value })} />
             </Polje>
@@ -121,6 +179,30 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
             ) : (
               <Polje oznaka="Zadnja rata">
                 <input type="date" value={r.zadnjaRata ?? ''} onChange={(e) => setR({ ...r, zadnjaRata: e.target.value })} />
+              </Polje>
+            )}
+          </>
+        )}
+        {imaIznos && (
+          <Polje
+            oznaka="Mjesečni iznos (€)"
+            pomoc={r.vrsta === 'jednostavna' ? 'očekivani iznos svaki mjesec; prazno = kao zadnji račun' : 'dok nema očitanja i cjenika; prazno = kao zadnji račun'}
+          >
+            <BrojUnos vrijednost={r.zadaniIznos} promjena={(v) => setR({ ...r, zadaniIznos: v })} />
+          </Polje>
+        )}
+        {r.vrsta !== 'jednokratno' && (
+          <>
+            <Polje oznaka="Obavijest o plaćanju" pomoc={r.danPlacanja ? undefined : 'treba upisati dan plaćanja'}>
+              <select value={r.obavijest ?? 'trajna'} onChange={(e) => setR({ ...r, obavijest: e.target.value as VrstaObavijesti })}>
+                <option value="trajna">dok ne platim ili sakrijem (nakon roka crveno)</option>
+                <option value="do-roka">samo do dana roka</option>
+                <option value="ne">bez obavijesti</option>
+              </select>
+            </Polje>
+            {(r.obavijest ?? 'trajna') !== 'ne' && (
+              <Polje oznaka="Koliko dana prije" pomoc="plavo od tog dana, žuto na dan roka">
+                <BrojUnos vrijednost={r.obavijestDana} placeholder={String(ZADANO_DANA_OBAVIJESTI)} promjena={(v) => setR({ ...r, obavijestDana: v })} />
               </Polje>
             )}
           </>
@@ -515,6 +597,7 @@ export function RezijaStranica(props: { id: string; idi: (r: Ruta) => void }) {
           <button className="primarno" onClick={() => setPlacanje(true)}>+ Plaćanje</button>
         </div>
       </div>
+      {!brojilo && <Podsjetnici rezijaId={r.id} />}
       {brojilo && <BrojiloStranica r={r} />}
       {(r.vrsta === 'obrok' || r.vrsta === 'kredit') && <PlanKartica r={r} />}
       {(r.vrsta === 'jednostavna' || r.vrsta === 'jednokratno') && <JednostavnaStranica r={r} />}

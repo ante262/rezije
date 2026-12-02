@@ -31,6 +31,12 @@ export interface Rezija {
   prvaRata?: string;
   brojRata?: number;
   zadnjaRata?: string;
+  /** očekivani mjesečni iznos (mjesečni račun; brojila dok nema izračuna); prazno = kao zadnji račun */
+  zadaniIznos?: number;
+  /** obavijest o plaćanju: koliko dana prije dana plaćanja (zadano 2) */
+  obavijestDana?: number;
+  /** obavijest o plaćanju (zadano: trajna ako je upisan dan plaćanja) */
+  obavijest?: VrstaObavijesti;
   /** dan u mjesecu kad se plaća (obrok/kredit i očekivani datum za ostale) */
   danPlacanja?: number;
   /** tko obično plaća (ime iz postavki); prazno = različito / zajedničko */
@@ -88,12 +94,28 @@ export interface Ocitanje {
 }
 
 /** Raspored odvoza: od prvog odvoza svakih N tjedana (vrijedi do sljedećeg rasporeda). */
+/** trajna = vidi se dok se ne riješi ili sakrije (nakon roka crveno), do-roka = nestaje nakon dana roka, ne = bez obavijesti */
+export type VrstaObavijesti = 'trajna' | 'do-roka' | 'ne';
+export const ZADANO_DANA_OBAVIJESTI = 2;
+
 export interface Raspored {
   id: string;
   rezijaId: string;
   /** datum prvog odvoza po ovom rasporedu (određuje i dan u tjednu) */
   prviOdvoz: string;
   svakihTjedana: number;
+  /** vrsta otpada: prazno = miješani (broji se u račun), npr. "Plastika", "Papir" (ne naplaćuje se) */
+  otpad?: string;
+  /** 'mjesecno' = npr. treći četvrtak u mjesecu; prazno = svakih N tjedana od prvog odvoza */
+  nacin?: 'tjedno' | 'mjesecno';
+  /** mjesečno: koji po redu u mjesecu (1–4, 5 = zadnji) */
+  tjedanUMjesecu?: number;
+  /** mjesečno: dan u tjednu (1 = ponedjeljak … 7 = nedjelja) */
+  danUTjednu?: number;
+  /** koliko dana prije odvoza prikazati obavijest (zadano 2) */
+  obavijestDana?: number;
+  /** zadano: do-roka */
+  obavijest?: VrstaObavijesti;
   napomena?: string;
 }
 
@@ -145,6 +167,8 @@ export interface Postavke {
   strujaPragTrajanje: number;
   /** imena platitelja (npr. članovi kućanstva ili računi) */
   platitelji: string[];
+  /** sakrivene obavijesti (ključevi s datumom roka) */
+  skriveneObavijesti: string[];
 }
 
 export const ZADANE_POSTAVKE: Postavke = {
@@ -152,6 +176,7 @@ export const ZADANE_POSTAVKE: Postavke = {
   strujaPragMjeseci: [3, 9],
   strujaPragTrajanje: 6,
   platitelji: [],
+  skriveneObavijesti: [],
 };
 
 export interface Podaci {

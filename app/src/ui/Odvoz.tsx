@@ -1,15 +1,12 @@
 import { useMemo, useState } from 'react';
-import { planiraniOdvozi, propusteniOdvoz, rasporediZa, serijaBrojila, sljedeciOdvoz, type PlaniraniOdvoz } from '../domain/calc';
-import { danas, danUTjednuInstr, dodajMjesece, eur, imeDana, mjesec, nazivMjeseca, prikazDatuma, radniDan, blagdan } from '../domain/dates';
-import type { Ocitanje, Podaci, Raspored, Rezija } from '../domain/types';
+import { kljucOtpada, planiraniOdvozi, propusteniOdvoz, rasporediZa, serijaBrojila, sljedeciOdvoz, vrsteOtpada, type PlaniraniOdvoz } from '../domain/calc';
+import { danas, danUTjednu, danUTjednuInstr, dodajMjesece, eur, imeDana, mjesec, nazivMjeseca, NAZIVI_DANA, prikazDatuma, radniDan, blagdan } from '../domain/dates';
+import { ZADANO_DANA_OBAVIJESTI, type Ocitanje, type Podaci, type Raspored, type Rezija, type VrstaObavijesti } from '../domain/types';
 import { noviId, useStanje } from '../state';
 import { BrojUnos, Kartica, Modal, Oznaka, Polje } from './common';
 
 export const opisOdvoza = (x: PlaniraniOdvoz) =>
   `${imeDana(x.datum)} ${prikazDatuma(x.datum)}${x.pomak ? ` (umjesto ${prikazDatuma(x.planirano)}: ${x.pomak})` : ''}`;
-
-export const opisRasporeda = (r: Raspored) =>
-  `${danUTjednuInstr(r.prviOdvoz)}${r.svakihTjedana > 1 ? `, svaka ${r.svakihTjedana} tjedna` : ', svaki tjedan'}`;
 
 const odvoziMjeseca = (p: Podaci, rezijaId: string, m: string) =>
   p.ocitanja.filter((x) => x.rezijaId === rezijaId && (x.vrsta === 'odvoz' || x.vrsta === 'odvozi') && mjesec(x.datum) === m);
@@ -86,13 +83,38 @@ export function OdvozForma(props: { rezijaId: string; pocetno?: Ocitanje; zatvor
   );
 }
 
+const REDNI = ['prvi', 'drugi', 'treći', 'četvrti', 'zadnji'];
+
+export const opisRasporeda = (r: Raspored) =>
+  r.nacin === 'mjesecno' && r.danUTjednu
+    ? `${REDNI[Math.min(5, r.tjedanUMjesecu ?? 1) - 1]} ${NAZIVI_DANA[r.danUTjednu - 1]} u mjesecu`
+    : `${danUTjednuInstr(r.prviOdvoz)}${r.svakihTjedana > 1 ? `, svaka ${r.svakihTjedana} tjedna` : ', svaki tjedan'}`;
+
+const opisObavijesti = (r: Raspored) =>
+  (r.obavijest ?? 'do-roka') === 'ne' ? 'bez obavijesti' : `obavijest ${r.obavijestDana ?? ZADANO_DANA_OBAVIJESTI} dana prije`;
+
 function RasporedForma(props: { r: Rezija; pocetno: Partial<Raspored>; zatvori: () => void }) {
-  const { izmijeni } = useStanje();
+  const { podaci, izmijeni } = useStanje();
   const [u, setU] = useState(props.pocetno);
-  const ok = !!u.prviOdvoz && (u.svakihTjedana ?? 0) >= 1;
+  const mjesecno = u.nacin === 'mjesecno';
+  const ok = !!u.prviOdvoz && (mjesecno ? !!u.danUTjednu && !!u.tjedanUMjesecu : (u.svakihTjedana ?? 0) >= 1);
+  const miješani = kljucOtpada(u.otpad) === '';
+  const postojece = [...new Set(podaci.rasporedi.filter((x) => x.rezijaId === props.r.id && x.otpad).map((x) => x.otpad!))];
   const spremi = async () => {
     if (!ok) return;
-    const z: Raspored = { id: u.id ?? noviId('ra'), rezijaId: props.r.id, prviOdvoz: u.prviOdvoz!, svakihTjedana: u.svakihTjedana!, napomena: u.napomena?.trim() || undefined };
+    const z: Raspored = {
+      id: u.id ?? noviId('ra'),
+      rezijaId: props.r.id,
+      prviOdvoz: u.prviOdvoz!,
+      svakihTjedana: mjesecno ? 1 : u.svakihTjedana!,
+      otpad: u.otpad?.trim() || undefined,
+      nacin: mjesecno ? 'mjesecno' : undefined,
+      tjedanUMjesecu: mjesecno ? u.tjedanUMjesecu : undefined,
+      danUTjednu: mjesecno ? u.danUTjednu : undefined,
+      obavijest: u.obavijest && u.obavijest !== 'do-roka' ? u.obavijest : undefined,
+      obavijestDana: u.obavijestDana,
+      napomena: u.napomena?.trim() || undefined,
+    };
     props.zatvori();
     await izmijeni((d) => ({ ...d, rasporedi: [...d.rasporedi.filter((x) => x.id !== z.id), z] }));
   };
@@ -100,20 +122,68 @@ function RasporedForma(props: { r: Rezija; pocetno: Partial<Raspored>; zatvori: 
     props.zatvori();
     await izmijeni((d) => ({ ...d, rasporedi: d.rasporedi.filter((x) => x.id !== u.id) }));
   };
+  const primjer = u.prviOdvoz && ok ? planiraniOdvozi({ ...podaci, rasporedi: [{ ...(u as Raspored), id: 'x', rezijaId: 'x', svakihTjedana: u.svakihTjedana ?? 1 }] }, 'x', u.prviOdvoz, `${dodajMjesece(mjesec(u.prviOdvoz), 3)}-28`, u.otpad).slice(0, 3) : [];
   return (
     <Modal naslov={u.id ? 'Raspored odvoza' : 'Novi raspored odvoza'} zatvori={props.zatvori}>
       <div className="forma">
-        <Polje oznaka="Prvi odvoz po ovom rasporedu" pomoc={u.prviOdvoz ? `${imeDana(u.prviOdvoz)} — odvoz je ${danUTjednuInstr(u.prviOdvoz)}` : 'određuje i dan u tjednu'}>
-          <input type="date" value={u.prviOdvoz ?? ''} onChange={(e) => setU({ ...u, prviOdvoz: e.target.value })} />
+        <Polje oznaka="Vrsta otpada" pomoc={miješani ? 'miješani otpad: broji se u račun' : 'ne naplaćuje se, samo obavijest'}>
+          <input list="vrste-otpada" value={u.otpad ?? ''} placeholder="miješani" onChange={(e) => setU({ ...u, otpad: e.target.value })} />
+          <datalist id="vrste-otpada">
+            {[...new Set(['Plastika', 'Papir', ...postojece])].map((x) => <option key={x} value={x} />)}
+          </datalist>
         </Polje>
-        <Polje oznaka="Svakih koliko tjedana">
-          <BrojUnos vrijednost={u.svakihTjedana} promjena={(v) => setU({ ...u, svakihTjedana: v })} />
+        <Polje oznaka="Ponavljanje">
+          <select value={mjesecno ? 'mjesecno' : 'tjedno'} onChange={(e) => setU({ ...u, nacin: e.target.value === 'mjesecno' ? 'mjesecno' : undefined, tjedanUMjesecu: u.tjedanUMjesecu ?? 3, danUTjednu: u.danUTjednu ?? (u.prviOdvoz ? danUTjednu(u.prviOdvoz) : 4) })}>
+            <option value="tjedno">svakih N tjedana</option>
+            <option value="mjesecno">jednom mjesečno (npr. treći četvrtak)</option>
+          </select>
         </Polje>
+        {mjesecno ? (
+          <>
+            <Polje oznaka="Koji po redu">
+              <select value={u.tjedanUMjesecu ?? 3} onChange={(e) => setU({ ...u, tjedanUMjesecu: Number(e.target.value) })}>
+                {REDNI.map((x, i) => <option key={x} value={i + 1}>{x}</option>)}
+              </select>
+            </Polje>
+            <Polje oznaka="Dan u tjednu">
+              <select value={u.danUTjednu ?? 4} onChange={(e) => setU({ ...u, danUTjednu: Number(e.target.value) })}>
+                {NAZIVI_DANA.map((x, i) => <option key={x} value={i + 1}>{x}</option>)}
+              </select>
+            </Polje>
+            <Polje oznaka="Vrijedi od">
+              <input type="date" value={u.prviOdvoz ?? ''} onChange={(e) => setU({ ...u, prviOdvoz: e.target.value })} />
+            </Polje>
+          </>
+        ) : (
+          <>
+            <Polje oznaka="Prvi odvoz po ovom rasporedu" pomoc={u.prviOdvoz ? `${imeDana(u.prviOdvoz)} — odvoz je ${danUTjednuInstr(u.prviOdvoz)}` : 'određuje i dan u tjednu'}>
+              <input type="date" value={u.prviOdvoz ?? ''} onChange={(e) => setU({ ...u, prviOdvoz: e.target.value })} />
+            </Polje>
+            <Polje oznaka="Svakih koliko tjedana">
+              <BrojUnos vrijednost={u.svakihTjedana} promjena={(v) => setU({ ...u, svakihTjedana: v })} />
+            </Polje>
+          </>
+        )}
+        <Polje oznaka="Obavijest">
+          <select value={u.obavijest ?? 'do-roka'} onChange={(e) => setU({ ...u, obavijest: e.target.value as VrstaObavijesti })}>
+            <option value="do-roka">do dana odvoza (sljedeći dan nestaje)</option>
+            <option value="trajna">dok ne upišem ili sakrijem (nakon odvoza crveno)</option>
+            <option value="ne">bez obavijesti</option>
+          </select>
+        </Polje>
+        {(u.obavijest ?? 'do-roka') !== 'ne' && (
+          <Polje oznaka="Koliko dana prije" pomoc="plavo od tog dana, žuto na dan odvoza">
+            <BrojUnos vrijednost={u.obavijestDana} placeholder={String(ZADANO_DANA_OBAVIJESTI)} promjena={(v) => setU({ ...u, obavijestDana: v })} />
+          </Polje>
+        )}
         <Polje oznaka="Napomena" siroko>
           <input value={u.napomena ?? ''} onChange={(e) => setU({ ...u, napomena: e.target.value })} />
         </Polje>
       </div>
-      <p className="biljeska">Ako je dan odvoza blagdan ili neradni dan, odvoz se računa sljedeći radni dan. Stari raspored vrijedi do prvog odvoza po novom.</p>
+      {primjer.length > 0 && <p className="biljeska">Sljedeći odvozi: {primjer.map((x) => opisOdvoza(x)).join(' · ')}</p>}
+      <p className="biljeska">
+        Ako je dan odvoza blagdan ili neradni dan, odvoz je sljedeći radni dan. Stari raspored iste vrste otpada vrijedi do početka novog.
+      </p>
       <footer className="modal-podnozje">
         {u.id && <button className="opasno" onClick={obrisi}>Obriši</button>}
         <span className="razmak" />
@@ -164,6 +234,7 @@ export function OdvoziKartice(props: { r: Rezija }) {
   const [uredi, setUredi] = useState<Ocitanje | null>(null);
   const [raspored, setRaspored] = useState<Partial<Raspored> | null>(null);
   const rasporedi = rasporediZa(podaci, r.id);
+  const vrste = vrsteOtpada(podaci, r.id);
   const trenutni = rasporedi.filter((x) => x.prviOdvoz <= danas()).pop();
   const odvozi = podaci.ocitanja
     .filter((x) => x.rezijaId === r.id && x.vrsta === 'odvoz' && mjesec(x.datum) >= dodajMjesece(sada, -1))
@@ -195,16 +266,36 @@ export function OdvoziKartice(props: { r: Rezija }) {
       </Kartica>
       <Kartica
         naslov="Raspored odvoza"
-        akcije={<button onClick={() => setRaspored({ prviOdvoz: sljedeciOdvoz(podaci, r.id, danas())?.planirano ?? danas(), svakihTjedana: trenutni?.svakihTjedana ?? 1 })}>{rasporedi.length ? 'Promijeni dan' : '+ Raspored'}</button>}
+        akcije={
+          <>
+            <button onClick={() => setRaspored({ otpad: 'Plastika', nacin: 'mjesecno', tjedanUMjesecu: 3, danUTjednu: 4, prviOdvoz: danas(), svakihTjedana: 1 })}>+ Plastika / papir</button>
+            <button onClick={() => setRaspored({ prviOdvoz: sljedeciOdvoz(podaci, r.id, danas())?.planirano ?? danas(), svakihTjedana: trenutni?.svakihTjedana ?? 1 })}>
+              {rasporedi.length ? 'Promijeni dan' : '+ Raspored'}
+            </button>
+          </>
+        }
       >
-        {!rasporedi.length && <p className="muted">Upiši dan odvoza (npr. srijedom) da aplikacija pokaže sljedeći odvoz i procijeni broj odvoza u mjesecu.</p>}
-        {[...rasporedi].reverse().map((x) => (
-          <div key={x.id} className="red-stavka klik" onClick={() => setRaspored(x)}>
-            <span>{opisRasporeda(x)}</span>
-            <span className="rasteg muted">od {prikazDatuma(x.prviOdvoz)}{x.napomena ? ` · ${x.napomena}` : ''}</span>
-            {x === trenutni ? <Oznaka vrsta="placeno">vrijedi</Oznaka> : x.prviOdvoz > danas() ? <Oznaka vrsta="neutralno">od {prikazDatuma(x.prviOdvoz)}</Oznaka> : null}
-          </div>
-        ))}
+        {!vrste.length && <p className="muted">Upiši dan odvoza (npr. srijedom) da aplikacija pokaže sljedeći odvoz i procijeni broj odvoza u mjesecu.</p>}
+        {vrste.map((otpad) => {
+          const rs = rasporediZa(podaci, r.id, otpad);
+          const vazeci = rs.filter((x) => x.prviOdvoz <= danas()).pop();
+          const sljedeci = sljedeciOdvoz(podaci, r.id, danas(), otpad);
+          return (
+            <div key={otpad || 'mijesani'} className="grupa-rasporeda">
+              <p className="oznaka">
+                {otpad || 'Miješani otpad'} <span className="muted mali">{otpad ? '· ne naplaćuje se' : '· broji se u račun'}</span>
+                {sljedeci && <span className="muted mali"> · sljedeći {opisOdvoza(sljedeci)}</span>}
+              </p>
+              {[...rs].reverse().map((x) => (
+                <div key={x.id} className="red-stavka klik" onClick={() => setRaspored(x)}>
+                  <span>{opisRasporeda(x)}</span>
+                  <span className="rasteg muted">od {prikazDatuma(x.prviOdvoz)} · {opisObavijesti(x)}{x.napomena ? ` · ${x.napomena}` : ''}</span>
+                  {x === vazeci ? <Oznaka vrsta="placeno">vrijedi</Oznaka> : x.prviOdvoz > danas() ? <Oznaka vrsta="neutralno">od {prikazDatuma(x.prviOdvoz)}</Oznaka> : null}
+                </div>
+              ))}
+            </div>
+          );
+        })}
         <p className="biljeska">Kad je dan odvoza blagdan ili vikend, odvoz se pomiče na sljedeći radni dan (hrvatski blagdani, uključujući Uskrs i Tijelovo).</p>
       </Kartica>
       {uredi && <OdvozForma rezijaId={r.id} pocetno={uredi} zatvori={() => setUredi(null)} />}
