@@ -108,7 +108,7 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
         </div>
       </div>
 
-      <Podsjetnici odvoz />
+      <Podsjetnici />
 
       {imaPlatitelje(podaci) && (
         <div className="filteri">

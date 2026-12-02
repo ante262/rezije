@@ -103,6 +103,21 @@ export const danUTjednu = (d: string) => ((uDate(d).getUTCDay() + 6) % 7) + 1;
 const DANI = ['ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota', 'nedjelja'];
 const DANI_INSTR = ['ponedjeljkom', 'utorkom', 'srijedom', 'četvrtkom', 'petkom', 'subotom', 'nedjeljom'];
 export const imeDana = (d: string) => DANI[danUTjednu(d) - 1];
+/** nazivi dana (indeks 0 = ponedjeljak) */
+export const NAZIVI_DANA = DANI;
+export const NAZIVI_DANA_INSTR = DANI_INSTR;
+
+/** n-ti dan u tjednu u mjesecu (npr. treći četvrtak); n ≥ 5 = zadnji u mjesecu. */
+export function ntiDanUMjesecu(m: string, n: number, dan: number): string {
+  if (n >= 5) {
+    let d = datumUMjesecu(m, daniUMjesecu(m));
+    while (danUTjednu(d) !== dan) d = dodajDane(d, -1);
+    return d;
+  }
+  let d = `${m}-01`;
+  while (danUTjednu(d) !== dan) d = dodajDane(d, 1);
+  return dodajDane(d, 7 * (Math.max(1, n) - 1));
+}
 /** "srijedom" */
 export const danUTjednuInstr = (d: string) => DANI_INSTR[danUTjednu(d) - 1];
 

@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { datumUExcelSerijski, excelSerijskiUDatum } from './dates';
-import { ZADANE_POSTAVKE, type Podaci, type Postavke } from './types';
+import { ZADANE_POSTAVKE, type Podaci, type Postavke, type VrstaObavijesti } from './types';
 
 type Tip = 'tekst' | 'broj' | 'datum' | 'mjesec' | 'bool';
 interface Stupac {
@@ -26,6 +26,9 @@ const SHEME: Record<'rezije' | 'placanja' | 'ocitanja' | 'cjenici' | 'vauceri' |
       { kljuc: 'brojRata', naslov: 'Broj rata', tip: 'broj', sirina: 9 },
       { kljuc: 'zadnjaRata', naslov: 'Zadnja rata', tip: 'datum', sirina: 11 },
       { kljuc: 'danPlacanja', naslov: 'Dan plaćanja', tip: 'broj', sirina: 11 },
+      { kljuc: 'zadaniIznos', naslov: 'Zadani iznos', tip: 'broj', sirina: 11 },
+      { kljuc: 'obavijest', naslov: 'Obavijest', tip: 'tekst', sirina: 10 },
+      { kljuc: 'obavijestDana', naslov: 'Obavijest dana prije', tip: 'broj', sirina: 10 },
       { kljuc: 'platitelj', naslov: 'Platitelj', tip: 'tekst', sirina: 12 },
       { kljuc: 'rokOcitanja', naslov: 'Rok očitanja', tip: 'tekst', sirina: 12 },
       { kljuc: 'prijavaKome', naslov: 'Prijava očitanja', tip: 'tekst', sirina: 14 },
@@ -95,6 +98,12 @@ const SHEME: Record<'rezije' | 'placanja' | 'ocitanja' | 'cjenici' | 'vauceri' |
       { kljuc: 'rezijaId', naslov: 'Režija', tip: 'tekst', sirina: 12 },
       { kljuc: 'prviOdvoz', naslov: 'Prvi odvoz', tip: 'datum', sirina: 11 },
       { kljuc: 'svakihTjedana', naslov: 'Svakih tjedana', tip: 'broj', sirina: 10 },
+      { kljuc: 'otpad', naslov: 'Otpad', tip: 'tekst', sirina: 12 },
+      { kljuc: 'nacin', naslov: 'Način', tip: 'tekst', sirina: 10 },
+      { kljuc: 'tjedanUMjesecu', naslov: 'Tjedan u mjesecu', tip: 'broj', sirina: 10 },
+      { kljuc: 'danUTjednu', naslov: 'Dan u tjednu', tip: 'broj', sirina: 10 },
+      { kljuc: 'obavijest', naslov: 'Obavijest', tip: 'tekst', sirina: 10 },
+      { kljuc: 'obavijestDana', naslov: 'Obavijest dana prije', tip: 'broj', sirina: 10 },
       { kljuc: 'napomena', naslov: 'Napomena', tip: 'tekst', sirina: 40 },
     ],
   },
@@ -205,6 +214,7 @@ const POSTAVKE_OPIS: { kljuc: keyof Postavke; naslov: string }[] = [
   { kljuc: 'strujaPragTrajanje', naslov: 'Struja: trajanje razdoblja praga (mjeseci)' },
   { kljuc: 'strujaPragMjeseci', naslov: 'Struja: mjeseci zatvaranja razdoblja' },
   { kljuc: 'platitelji', naslov: 'Platitelji' },
+  { kljuc: 'skriveneObavijesti', naslov: 'Sakrivene obavijesti' },
 ];
 
 export function podaciUWorkbook(p: Podaci): XLSX.WorkBook {
@@ -225,6 +235,8 @@ export function podaciUWorkbook(p: Podaci): XLSX.WorkBook {
   return wb;
 }
 
+const vrstaObavijesti = (v: unknown): VrstaObavijesti | undefined => (v === 'trajna' || v === 'do-roka' || v === 'ne' ? v : undefined);
+
 export function workbookUPodatke(wb: XLSX.WorkBook): Podaci {
   const t = <T>(k: keyof typeof SHEME) => sheetUTablicu(wb.Sheets[SHEME[k].sheet], SHEME[k].stupci) as T[];
   const postavke: Postavke = { ...ZADANE_POSTAVKE };
@@ -235,12 +247,13 @@ export function workbookUPodatke(wb: XLSX.WorkBook): Podaci {
       const o = POSTAVKE_OPIS.find((x) => x.naslov === red[0]);
       if (!o || red[1] === undefined) continue;
       if (o.kljuc === 'platitelji') postavke.platitelji = String(red[1]).split(',').map((x) => x.trim()).filter(Boolean);
+      else if (o.kljuc === 'skriveneObavijesti') postavke.skriveneObavijesti = String(red[1]).split(',').map((x) => x.trim()).filter(Boolean);
       else if (o.kljuc === 'strujaPragMjeseci') postavke.strujaPragMjeseci = String(red[1]).split(/[,;\s]+/).map(Number).filter(Boolean);
       else postavke[o.kljuc] = Number(red[1]);
     }
   }
   const ocitanja = t<Podaci['ocitanja'][number]>('ocitanja').map((o) => ({ ...o, prijavljeno: o.prijavljeno || undefined }));
-  const rezije = t<Podaci['rezije'][number]>('rezije').map((r) => ({ ...r, aktivna: r.aktivna ?? true, redoslijed: r.redoslijed ?? 99, grupa: r.grupa ?? 'Ostalo' }));
+  const rezije = t<Podaci['rezije'][number]>('rezije').map((r) => ({ ...r, obavijest: vrstaObavijesti(r.obavijest), aktivna: r.aktivna ?? true, redoslijed: r.redoslijed ?? 99, grupa: r.grupa ?? 'Ostalo' }));
   const cjenici = t<Podaci['cjenici'][number]>('cjenici').map((c) => ({ ...c, uPdv: c.uPdv ?? false, zaokruzi: c.zaokruzi ?? false }));
   return {
     rezije,
@@ -249,7 +262,7 @@ export function workbookUPodatke(wb: XLSX.WorkBook): Podaci {
     cjenici,
     vauceri: t('vauceri'),
     promjeneRata: t<Podaci['promjeneRata'][number]>('promjeneRata').map((x) => ({ ...x, procjena: x.procjena || undefined })),
-    rasporedi: t<Podaci['rasporedi'][number]>('rasporedi').map((x) => ({ ...x, svakihTjedana: x.svakihTjedana || 1 })),
+    rasporedi: t<Podaci['rasporedi'][number]>('rasporedi').map((x) => ({ ...x, svakihTjedana: x.svakihTjedana || 1, otpad: x.otpad?.trim() || undefined, nacin: x.nacin === 'mjesecno' ? 'mjesecno' as const : undefined, obavijest: vrstaObavijesti(x.obavijest) })),
     postavke,
   };
 }

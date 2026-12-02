@@ -1051,3 +1051,14 @@ nav a.roditelj {
 .nav-pod .tocka {
   margin: 0;
 }
+.podsjetnik.danas {
+  border-color: color-mix(in srgb, var(--s4) 55%, var(--border));
+  background: var(--warn-bg);
+}
+.podsjetnik .zastavica.zuta {
+  color: var(--s4);
+  font-size: 0.8rem;
+}
+.grupa-rasporeda + .grupa-rasporeda {
+  margin-top: 14px;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filtrirajMjesec, planiraniOdvozi, podsjetnici, sljedeciOdvoz, obracunaj, planOtplate, poPlatiteljima, pregledMjeseca, serijaBrojila, sveSerije } from './calc';
+import { obavijesti, sakrijObavijest, filtrirajMjesec, planiraniOdvozi, podsjetnici, sljedeciOdvoz, obracunaj, planOtplate, poPlatiteljima, pregledMjeseca, serijaBrojila, sveSerije } from './calc';
 import type { Podaci, Rezija, StavkaCjenika } from './types';
 import { ZADANE_POSTAVKE } from './types';
 import { citajDatoteku, zapisiDatoteku } from './workbook';
@@ -207,5 +207,75 @@ describe('link za prijavu', () => {
     expect(intent).toContain('S.browser_fallback_url=https%3A%2F%2Fmojamreza.hep.hr%2FDostavaOcitanja%23rezije');
     expect(ispravanOmm('0112345678')).toBe(true);
     expect(ispravanOmm('2212345678')).toBe(false);
+  });
+});
+
+describe('zadani iznos', () => {
+  it('nova režija sa zadanim iznosom ulazi u tekući i buduće mjesece', () => {
+    const r: Rezija = { id: 'n', naziv: 'Nova', vrsta: 'jednostavna', grupa: 'Režije', aktivna: true, redoslijed: 9, zadaniIznos: 15.5 };
+    const p = podaci({ rezije: [r] });
+    const s = sveSerije(p, '2026-12');
+    expect(pregledMjeseca(p, '2026-12', '2026-12', s).stavke).toMatchObject([{ status: 'ocekivano', iznos: 15.5, napomena: 'zadani iznos' }]);
+    expect(pregledMjeseca(p, '2027-03', '2026-12', s).ukupno).toBe(15.5);
+    expect(pregledMjeseca(p, '2026-11', '2026-12', s).stavke).toHaveLength(0);
+    // zadani iznos se sprema u datoteku
+    expect(citajDatoteku(zapisiDatoteku(p)).rezije[0].zadaniIznos).toBe(15.5);
+  });
+});
+
+describe('obavijesti', () => {
+  const smece: Rezija = { id: 'sm', naziv: 'Smeće', vrsta: 'smece', grupa: 'Režije', aktivna: true, redoslijed: 1 };
+  const baza = (extra: Partial<Podaci> = {}) =>
+    podaci({
+      rezije: [smece],
+      rasporedi: [
+        { id: 'a', rezijaId: 'sm', prviOdvoz: '2026-11-04', svakihTjedana: 1 },
+        { id: 'b', rezijaId: 'sm', prviOdvoz: '2026-11-01', svakihTjedana: 1, otpad: 'Plastika', nacin: 'mjesecno', tjedanUMjesecu: 3, danUTjednu: 4 },
+      ],
+      ...extra,
+    });
+
+  it('plastika: treći četvrtak u mjesecu, ne ulazi u račun', () => {
+    const p = baza();
+    expect(planiraniOdvozi(p, 'sm', '2026-11-01', '2027-01-31', 'plastika').map((x) => x.datum)).toEqual(['2026-11-19', '2026-12-17', '2027-01-21']);
+    // miješani: srijedom (4 ili 5 u mjesecu) – plastika ne mijenja broj
+    expect(planiraniOdvozi(p, 'sm', '2026-12-01', '2026-12-31').length).toBe(5);
+  });
+
+  it('treći četvrtak na blagdan pomiče se na sljedeći radni dan', () => {
+    // lipanj 2027: treći četvrtak 17.6.; Tijelovo 2027. je 27.5. – provjera na 5. (zadnjem) četvrtku u svibnju
+    const p = baza({ rasporedi: [{ id: 'b', rezijaId: 'sm', prviOdvoz: '2027-05-01', svakihTjedana: 1, otpad: 'Papir', nacin: 'mjesecno', tjedanUMjesecu: 5, danUTjednu: 4 }] });
+    expect(planiraniOdvozi(p, 'sm', '2027-05-01', '2027-05-31', 'papir')[0]).toMatchObject({ planirano: '2027-05-27', datum: '2027-05-28' });
+  });
+
+  it('plavo 2 dana prije, žuto na dan, nestaje sljedeći dan (do-roka)', () => {
+    const p = baza();
+    const pl = (d: string) => obavijesti(p, d).filter((x) => x.otpad === 'Plastika').map((x) => x.boja);
+    expect(pl('2026-12-14')).toEqual([]);
+    expect(pl('2026-12-15')).toEqual(['plava']);
+    expect(pl('2026-12-17')).toEqual(['zuta']);
+    expect(pl('2026-12-18')).toEqual([]);
+  });
+
+  it('upisan odvoz ili sakrivena obavijest se ne prikazuje', () => {
+    const p = baza({ ocitanja: [{ id: 'x', rezijaId: 'sm', datum: '2026-12-02', vrsta: 'odvoz', vrijednost: 1 }] });
+    expect(obavijesti(p, '2026-12-02').filter((x) => !x.otpad).map((x) => x.rok)).toEqual([]);
+    const skriven = { ...p, postavke: { ...p.postavke, skriveneObavijesti: sakrijObavijest([], 'o:sm::2026-12-09', '2026-12-08') } };
+    expect(obavijesti(skriven, '2026-12-08').filter((x) => !x.otpad)).toEqual([]);
+    expect(obavijesti(p, '2026-12-08').filter((x) => !x.otpad).map((x) => x.boja)).toEqual(['plava']);
+  });
+
+  it('plaćanje: plavo, žuto, crveno dok se ne plati', () => {
+    const r: Rezija = { id: 'v', naziv: 'Voda', vrsta: 'jednostavna', grupa: 'Režije', aktivna: true, redoslijed: 1, danPlacanja: 5 };
+    const p = podaci({ rezije: [r], placanja: [{ id: 'p1', datum: '2026-11-13', rezijaId: 'v', iznos: 20 }] });
+    const b = (d: string, x = p) => obavijesti(x, d).map((o) => `${o.mjesec}:${o.boja}`);
+    expect(b('2026-12-02')).toEqual([]);
+    expect(b('2026-12-03')).toEqual(['2026-12:plava']);
+    expect(b('2026-12-05')).toEqual(['2026-12:zuta']);
+    expect(b('2026-12-09')).toEqual(['2026-12:crvena']);
+    const placeno = { ...p, placanja: [...p.placanja, { id: 'p2', datum: '2026-12-09', rezijaId: 'v', iznos: 20 }] };
+    expect(b('2026-12-09', placeno)).toEqual([]);
+    // do-roka nestaje nakon roka
+    expect(b('2026-12-09', { ...p, rezije: [{ ...r, obavijest: 'do-roka' }] })).toEqual([]);
   });
 });
