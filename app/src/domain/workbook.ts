@@ -215,6 +215,7 @@ const POSTAVKE_OPIS: { kljuc: keyof Postavke; naslov: string }[] = [
   { kljuc: 'strujaPragMjeseci', naslov: 'Struja: mjeseci zatvaranja razdoblja' },
   { kljuc: 'platitelji', naslov: 'Platitelji' },
   { kljuc: 'skriveneObavijesti', naslov: 'Sakrivene obavijesti' },
+  { kljuc: 'bojeGrupa', naslov: 'Boje grupa' },
 ];
 
 export function podaciUWorkbook(p: Podaci): XLSX.WorkBook {
@@ -227,6 +228,7 @@ export function podaciUWorkbook(p: Podaci): XLSX.WorkBook {
     ['Postavka', 'Vrijednost'],
     ...POSTAVKE_OPIS.map((o) => {
       const v = p.postavke[o.kljuc];
+      if (o.kljuc === 'bojeGrupa') return [o.naslov, Object.entries(p.postavke.bojeGrupa).map(([g, b]) => `${g}=${b}`).join('; ')];
       return [o.naslov, Array.isArray(v) ? v.join(o.kljuc === 'platitelji' ? ', ' : ',') : v];
     }),
   ]);
@@ -248,6 +250,13 @@ export function workbookUPodatke(wb: XLSX.WorkBook): Podaci {
       if (!o || red[1] === undefined) continue;
       if (o.kljuc === 'platitelji') postavke.platitelji = String(red[1]).split(',').map((x) => x.trim()).filter(Boolean);
       else if (o.kljuc === 'skriveneObavijesti') postavke.skriveneObavijesti = String(red[1]).split(',').map((x) => x.trim()).filter(Boolean);
+      else if (o.kljuc === 'bojeGrupa')
+        postavke.bojeGrupa = Object.fromEntries(
+          String(red[1])
+            .split(';')
+            .map((x) => x.split('=').map((y) => y.trim()))
+            .filter((x) => x.length === 2 && x[0] && x[1]),
+        );
       else if (o.kljuc === 'strujaPragMjeseci') postavke.strujaPragMjeseci = String(red[1]).split(/[,;\s]+/).map(Number).filter(Boolean);
       else postavke[o.kljuc] = Number(red[1]);
     }

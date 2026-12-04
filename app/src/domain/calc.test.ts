@@ -179,7 +179,7 @@ describe('datoteka', () => {
     const p = podaci({
       placanja: [{ id: 'p1', datum: '2026-11-08', rezijaId: 'struja', zaMjesec: '2026-10', iznos: 14.58, racun: 84.57, vauceri: 1, naknada: 0.33, platitelj: 'Ana' }],
       ocitanja: [{ id: 'a', rezijaId: 'struja', datum: '2026-09-30', vrsta: 'ocitanje', vrijednost: 1000, nt: 500 }],
-      postavke: { ...ZADANE_POSTAVKE, platitelji: ['Ana', 'Marko Ivić'] },
+      postavke: { ...ZADANE_POSTAVKE, platitelji: ['Ana', 'Marko Ivić'], bojeGrupa: { Režije: 's3', 'Nova grupa': '#ff8800' } },
       promjeneRata: [
         { id: 'r1', rezijaId: 'k', vrijediOd: '2029-12', iznos: 400, procjena: true, napomena: 'kraj APN subvencije' },
         { id: 'r2', rezijaId: 'k', vrijediOd: '2031-01', iznos: 390 },
@@ -288,7 +288,8 @@ describe('redoslijed režija', () => {
   });
   it('premješta režiju unutar grupe', () => {
     expect(poredaneRezije(premjestiReziju(lista, 'd', 'a')).map((r) => r.id)).toEqual(['d', 'a', 'c', 'b']);
-    expect(premjestiReziju(lista, 'a', 'b')).toBe(lista);
+    const u = premjestiReziju(lista, 'a', 'b');
+    expect(poredaneRezije(u).map((r) => `${r.id}:${r.grupa}`)).toEqual(['c:Režije', 'd:Režije', 'b:Stan', 'a:Stan']);
   });
   it('premješta grupu', () => {
     expect(poredaneRezije(premjestiGrupu(lista, 'Stan', 'Režije')).map((r) => r.id)).toEqual(['b', 'a', 'c', 'd']);

@@ -169,6 +169,8 @@ export interface Postavke {
   platitelji: string[];
   /** sakrivene obavijesti (ključevi s datumom roka) */
   skriveneObavijesti: string[];
+  /** boja grupe: 's1'…'s8' (paleta) ili hex */
+  bojeGrupa: Record<string, string>;
 }
 
 export const ZADANE_POSTAVKE: Postavke = {
@@ -177,6 +179,7 @@ export const ZADANE_POSTAVKE: Postavke = {
   strujaPragTrajanje: 6,
   platitelji: [],
   skriveneObavijesti: [],
+  bojeGrupa: {},
 };
 
 export interface Podaci {

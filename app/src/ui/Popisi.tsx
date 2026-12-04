@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import {
   imaPlatitelje,
   poredaneRezije,
   premjestiGrupu,
   premjestiReziju,
+  preimenujGrupu,
   otvorenPlan,
   platiteljPlacanja,
   rataZa,
@@ -14,7 +15,7 @@ import {
 import { eur, godina, mjesec, nazivMjeseca, prikazDatuma } from '../domain/dates';
 import { VRSTE, type Rezija, type Vrsta } from '../domain/types';
 import { useStanje } from '../state';
-import { bojaGrupe, Kartica, Oznaka, PlatiteljFilter } from './common';
+import { bojaGrupe, cssBoje, Kartica, Modal, Oznaka, PALETA, Polje, PlatiteljFilter, prazneGrupe, useKlikIzvan, zamrzniBoje } from './common';
 import { PopisPlacanja } from './Placanja';
 import { RezijaForma } from './Rezija';
 import { Povlacenje, usePovlacenje, type PodaciPovlacenja } from './Poredak';
@@ -23,30 +24,53 @@ import type { Ruta } from '../App';
 export function RezijeStranica(props: { idi: (r: Ruta) => void }) {
   const { podaci, izmijeni } = useStanje();
   const [nova, setNova] = useState(false);
+  const [novaGrupa, setNovaGrupa] = useState<string | null>(null);
   const [neaktivne, setNeaktivne] = useState(false);
   const vidljiva = (r: Rezija) => r.vrsta !== 'obrok' && r.vrsta !== 'kredit' && (neaktivne || r.aktivna);
   const lista = poredaneRezije(podaci.rezije.filter(vidljiva));
   const grupe = [...new Set(lista.map((r) => r.grupa))];
+  const prazne = prazneGrupe(podaci);
   const brojNeaktivnih = podaci.rezije.filter((r) => !r.aktivna && r.vrsta !== 'obrok' && r.vrsta !== 'kredit').length;
   const spusteno = (id: string, naId: string, d: PodaciPovlacenja) =>
-    izmijeni((p) => ({
-      ...p,
-      rezije: d.vrsta === 'grupa' ? premjestiGrupu(p.rezije, id.slice(2), naId.slice(2)) : premjestiReziju(p.rezije, id.slice(2), naId.slice(2)),
-    }));
+    izmijeni((p) => {
+      const postavke = { ...p.postavke, bojeGrupa: zamrzniBoje(p) };
+      if (d.vrsta === 'grupa') return { ...p, postavke, rezije: premjestiGrupu(p.rezije, id.slice(2), naId.slice(2)) };
+      if (naId.startsWith('g:')) {
+        // spušteno na praznu grupu
+        const kraj = Math.max(0, ...p.rezije.map((x) => x.redoslijed)) + 1;
+        return { ...p, postavke, rezije: p.rezije.map((x) => (x.id === id.slice(2) ? { ...x, grupa: naId.slice(2), redoslijed: kraj } : x)) };
+      }
+      return { ...p, postavke, rezije: premjestiReziju(p.rezije, id.slice(2), naId.slice(2)) };
+    });
+  const dodajGrupu = () => {
+    const ime = novaGrupa?.trim();
+    if (!ime) return;
+    setNovaGrupa(null);
+    if (grupe.includes(ime) || prazne.includes(ime) || podaci.rezije.some((r) => r.grupa === ime)) return;
+    izmijeni((p) => {
+      const boje = zamrzniBoje(p);
+      const slobodna = PALETA.find((b) => !Object.values(boje).includes(b)) ?? PALETA[PALETA.length - 1];
+      return { ...p, postavke: { ...p.postavke, bojeGrupa: { ...boje, [ime]: slobodna } } };
+    });
+  };
   return (
     <div className="stranica">
       <div className="naslov-stranice">
         <h1>Režije</h1>
         <div className="akcije">
+          <button onClick={() => setNovaGrupa('')}>+ Nova grupa</button>
           <button className="primarno" onClick={() => setNova(true)}>
             + Nova režija
           </button>
         </div>
       </div>
       <Povlacenje spusteno={spusteno}>
-        <SortableContext items={grupe.map((g) => `g:${g}`)} strategy={verticalListSortingStrategy}>
+        <SortableContext items={[...grupe, ...prazne].map((g) => `g:${g}`)} strategy={verticalListSortingStrategy}>
           {grupe.map((g) => (
             <GrupaKartica key={g} grupa={g} rezije={lista.filter((r) => r.grupa === g)} idi={props.idi} />
+          ))}
+          {prazne.map((g) => (
+            <GrupaKartica key={g} grupa={g} rezije={[]} idi={props.idi} />
           ))}
         </SortableContext>
       </Povlacenje>
@@ -56,37 +80,117 @@ export function RezijeStranica(props: { idi: (r: Ruta) => void }) {
         </button>
       )}
       {nova && <RezijaForma zatvori={() => setNova(false)} nakon={(id) => id && props.idi({ stranica: 'rezija', id })} />}
+      {novaGrupa !== null && (
+        <Modal naslov="Nova grupa" zatvori={() => setNovaGrupa(null)}>
+          <div className="forma">
+            <Polje oznaka="Naziv" siroko>
+              <input autoFocus value={novaGrupa} onChange={(e) => setNovaGrupa(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && dodajGrupu()} />
+            </Polje>
+          </div>
+          <footer className="modal-podnozje">
+            <span className="razmak" />
+            <button onClick={() => setNovaGrupa(null)}>Odustani</button>
+            <button className="primarno" disabled={!novaGrupa.trim()} onClick={dodajGrupu}>
+              Dodaj
+            </button>
+          </footer>
+        </Modal>
+      )}
     </div>
   );
 }
 
 function GrupaKartica(props: { grupa: string; rezije: Rezija[]; idi: (r: Ruta) => void }) {
-  const { podaci } = useStanje();
+  const { podaci, izmijeni } = useStanje();
   const g = props.grupa;
-  const p = usePovlacenje(`g:${g}`, { vrsta: 'grupa', grupa: g });
+  const prazna = props.rezije.length === 0;
+  const p = usePovlacenje(`g:${g}`, { vrsta: 'grupa', grupa: g, prazna });
+  const [boje, setBoje] = useState(false);
+  const [ime, setIme] = useState<string | null>(null);
+  const okvir = useRef<HTMLSpanElement>(null);
+  useKlikIzvan(okvir, boje, () => setBoje(false));
+  const boja = bojaGrupe(podaci, g);
+  const postaviBoju = (b: string) => izmijeni((d) => ({ ...d, postavke: { ...d.postavke, bojeGrupa: { ...zamrzniBoje(d), [g]: b } } }));
+  const preimenuj = () => {
+    const novo = ime?.trim();
+    setIme(null);
+    if (novo && novo !== g) izmijeni((d) => preimenujGrupu({ ...d, postavke: { ...d.postavke, bojeGrupa: zamrzniBoje(d) } }, g, novo));
+  };
+  const obrisi = () =>
+    izmijeni((d) => {
+      const bojeGrupa = { ...d.postavke.bojeGrupa };
+      delete bojeGrupa[g];
+      return { ...d, postavke: { ...d.postavke, bojeGrupa } };
+    });
   return (
     <div ref={p.ref} style={p.stil} className={p.vuce ? 'vuce' : undefined}>
       <Kartica
         naslov={
           <>
             {p.rucka}
-            <span
-              className="tocka"
-              style={{
-                background: g === 'Jednokratno' ? 'var(--muted)' : bojaGrupe(podaci, g),
-              }}
-            />
-            {g}
+            <span className="boja-grupe" ref={okvir}>
+              <button className="tocka-gumb" aria-label={`Boja grupe ${g}`} aria-expanded={boje} onClick={() => setBoje(!boje)}>
+                <span className="tocka" style={{ background: boja }} />
+              </button>
+              {boje && (
+                <span className="izbor-boja" aria-label="Boja grupe">
+                  {PALETA.map((b) => (
+                    <button
+                      key={b}
+                      aria-label={`boja ${b.slice(1)}`}
+                      aria-pressed={boja === cssBoje(b)}
+                      className={boja === cssBoje(b) ? 'odabrana' : ''}
+                      style={{ background: cssBoje(b) }}
+                      onClick={() => {
+                        postaviBoju(b);
+                        setBoje(false);
+                      }}
+                    />
+                  ))}
+                  <label className="vlastita-boja" title="Druga boja">
+                    <input type="color" value={/^#/.test(boja) ? boja : '#888888'} onChange={(e) => postaviBoju(e.target.value)} />
+                  </label>
+                </span>
+              )}
+            </span>
+            {ime === null ? (
+              <button className="naziv-grupe" title="Promijeni naziv" onClick={() => setIme(g)}>
+                {g}
+              </button>
+            ) : (
+              <input
+                className="naziv-grupe-unos"
+                autoFocus
+                value={ime}
+                onChange={(e) => setIme(e.target.value)}
+                onBlur={preimenuj}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') preimenuj();
+                  if (e.key === 'Escape') setIme(null);
+                }}
+              />
+            )}
           </>
         }
+        akcije={
+          prazna ? (
+            <button className="malo" onClick={obrisi}>
+              Obriši grupu
+            </button>
+          ) : undefined
+        }
       >
-        <div className="popis">
-          <SortableContext items={props.rezije.map((r) => `r:${r.id}`)} strategy={verticalListSortingStrategy}>
-            {props.rezije.map((r) => (
-              <RezijaRed key={r.id} r={r} idi={props.idi} />
-            ))}
-          </SortableContext>
-        </div>
+        {prazna ? (
+          <p className="muted prazna-grupa">Prazna grupa</p>
+        ) : (
+          <div className="popis">
+            <SortableContext items={props.rezije.map((r) => `r:${r.id}`)} strategy={verticalListSortingStrategy}>
+              {props.rezije.map((r) => (
+                <RezijaRed key={r.id} r={r} idi={props.idi} />
+              ))}
+            </SortableContext>
+          </div>
+        )}
       </Kartica>
     </div>
   );

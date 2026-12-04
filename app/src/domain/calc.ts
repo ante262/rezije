@@ -843,15 +843,26 @@ const prenumeriraj = (rezije: Rezija[], red: Rezija[]): Rezija[] => {
   return rezije.map((x) => (x.redoslijed === n.get(x.id) ? x : { ...x, redoslijed: n.get(x.id)! }));
 };
 
-/** Premjesti režiju na mjesto druge režije iz iste grupe; redoslijed se prenumerira. */
+/** Premjesti režiju na mjesto druge režije; ako je ta u drugoj grupi, režija prelazi u nju. */
 export function premjestiReziju(rezije: Rezija[], id: string, naId: string): Rezija[] {
   const sve = poredaneRezije(rezije);
   const i = sve.findIndex((r) => r.id === id);
   const k = sve.findIndex((r) => r.id === naId);
-  if (i < 0 || k < 0 || i === k || sve[i].grupa !== sve[k].grupa) return rezije;
+  if (i < 0 || k < 0 || i === k) return rezije;
+  const grupa = sve[k].grupa;
   const [r] = sve.splice(i, 1);
-  sve.splice(k, 0, r);
-  return prenumeriraj(rezije, sve);
+  sve.splice(k, 0, r.grupa === grupa ? r : { ...r, grupa });
+  return prenumeriraj(rezije.map((x) => (x.id === id ? { ...x, grupa } : x)), sve);
+}
+
+/** Preimenuje grupu (ako postoji grupa s tim imenom, spajaju se). */
+export function preimenujGrupu(p: Podaci, staro: string, novo: string): Podaci {
+  novo = novo.trim();
+  if (!novo || novo === staro) return p;
+  const boje = { ...p.postavke.bojeGrupa };
+  if (boje[staro] && !boje[novo]) boje[novo] = boje[staro];
+  delete boje[staro];
+  return { ...p, rezije: p.rezije.map((r) => (r.grupa === staro ? { ...r, grupa: novo } : r)), postavke: { ...p.postavke, bojeGrupa: boje } };
 }
 
 /** Premjesti grupu na mjesto druge grupe; režije unutar grupe zadržavaju redoslijed. */

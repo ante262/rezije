@@ -15,7 +15,7 @@ import {
 import { broj, datumUMjesecu, danas, dodajMjesece, eur, mjesec, nazivMjeseca, rasponMjeseci, round2 } from '../domain/dates';
 import type { Placanje } from '../domain/types';
 import { useStanje } from '../state';
-import { bojaGrupe, grupe, Kartica, MjesecBirac, Oznaka, PlatiteljFilter } from './common';
+import { bojaGrupe, zamrzniBoje, grupe, Kartica, MjesecBirac, Oznaka, PlatiteljFilter } from './common';
 import { MjesecniGraf } from './Grafovi';
 import { OcitanjeForma } from './Brojilo';
 import { PlacanjeForma } from './Placanja';
@@ -270,6 +270,7 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
             spusteno={(id, naId) =>
               izmijeni((p) => ({
                 ...p,
+                postavke: { ...p.postavke, bojeGrupa: zamrzniBoje(p) },
                 rezije: premjestiReziju(p.rezije, id.slice(2), naId.slice(2)),
               }))
             }
