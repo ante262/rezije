@@ -828,3 +828,25 @@ export function platiteljiStavke(s: StavkaMjeseca, zadani: string): string[] {
 export function prviMjesec(p: Podaci): string | undefined {
   return p.placanja.reduce<string | undefined>((a, x) => (!a || x.datum < a ? x.datum : a), undefined)?.slice(0, 7);
 }
+
+/** Režije poredane po grupama (grupa po prvoj režiji u njoj), unutar grupe po redoslijedu. */
+export function poredaneRezije<T extends { grupa: string; redoslijed: number }>(rs: T[]): T[] {
+  const s = [...rs].sort((a, b) => a.redoslijed - b.redoslijed);
+  const g: string[] = [];
+  for (const r of s) if (!g.includes(r.grupa)) g.push(r.grupa);
+  return s.sort((a, b) => g.indexOf(a.grupa) - g.indexOf(b.grupa) || a.redoslijed - b.redoslijed);
+}
+
+/** Pomakne režiju gore/dolje unutar grupe (preko sljedeće vidljive), redoslijed se prenumerira. */
+export function pomakniReziju(rezije: Rezija[], id: string, smjer: -1 | 1, vidljiva: (r: Rezija) => boolean = () => true): Rezija[] {
+  const sve = poredaneRezije(rezije);
+  const i = sve.findIndex((r) => r.id === id);
+  if (i < 0) return rezije;
+  let k = i + smjer;
+  while (k >= 0 && k < sve.length && !vidljiva(sve[k])) k += smjer;
+  if (k < 0 || k >= sve.length || sve[k].grupa !== sve[i].grupa) return rezije;
+  const [r] = sve.splice(i, 1);
+  sve.splice(k, 0, r);
+  const red = new Map(sve.map((x, n) => [x.id, n + 1]));
+  return rezije.map((x) => ({ ...x, redoslijed: red.get(x.id)! }));
+}

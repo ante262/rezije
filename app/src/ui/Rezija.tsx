@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { HEP_PRIJAVA, imaPlatitelje, ispravanOmm, nazivBrojaMjesta, otvorenPlan, planOtplate, prijavaZa, rokOcitanja, rokUTekst, rataZa, stanjeOtplate } from '../domain/calc';
+import { HEP_PRIJAVA, poredaneRezije, imaPlatitelje, ispravanOmm, nazivBrojaMjesta, otvorenPlan, planOtplate, prijavaZa, rokOcitanja, rokUTekst, rataZa, stanjeOtplate } from '../domain/calc';
 import { brojMjeseca, danas, dodajMjesece, eur, godina, mjesec, nazivMjeseca, prikazDatuma, round2 } from '../domain/dates';
 import { VRSTE, ZADANO_DANA_OBAVIJESTI, type VrstaObavijesti, type PromjenaRate, type Rezija, type Vaucer, type Vrsta } from '../domain/types';
 import { noviId, useStanje } from '../state';
@@ -27,7 +27,8 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
   );
   const [krajPo, setKrajPo] = useState<'broj' | 'datum'>(props.pocetno?.zadnjaRata && !props.pocetno?.brojRata ? 'datum' : 'broj');
   const plan = r.vrsta === 'obrok' || r.vrsta === 'kredit';
-  const grupe = [...new Set(podaci.rezije.map((x) => x.grupa))];
+  const grupe = [...new Set(poredaneRezije(podaci.rezije).map((x) => x.grupa))];
+  const [novaGrupa, setNovaGrupa] = useState(false);
   // obrok: unos iznosa rate ili ukupnog iznosa (rata = ukupno / broj rata)
   const [unosPo, setUnosPo] = useState<'rata' | 'ukupno'>('rata');
   const [ukupno, setUkupno] = useState<number | undefined>(undefined);
@@ -124,9 +125,20 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
             ))}
           </select>
         </Polje>
-        <Polje oznaka="Grupa" pomoc="za grafove i zbrojeve">
-          <input list="grupe" value={r.grupa ?? ''} onChange={(e) => setR({ ...r, grupa: e.target.value })} />
-          <datalist id="grupe">{grupe.map((g) => <option key={g} value={g} />)}</datalist>
+        <Polje oznaka="Grupa">
+          {novaGrupa ? (
+            <input autoFocus value={r.grupa ?? ''} placeholder="naziv nove grupe" onChange={(e) => setR({ ...r, grupa: e.target.value })} />
+          ) : (
+            <select
+              value={r.grupa ?? ''}
+              onChange={(e) => (e.target.value === '__nova__' ? (setNovaGrupa(true), setR({ ...r, grupa: '' })) : setR({ ...r, grupa: e.target.value }))}
+            >
+              {[...new Set([...grupe, ...(r.grupa ? [r.grupa] : [])])].map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
+              <option value={'__nova__'}>+ nova grupa…</option>
+            </select>
+          )}
         </Polje>
         {plan && (
           <>
@@ -186,7 +198,6 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
         {imaIznos && (
           <Polje
             oznaka="Mjesečni iznos (€)"
-            pomoc={r.vrsta === 'jednostavna' ? 'očekivani iznos svaki mjesec; prazno = kao zadnji račun' : 'dok nema očitanja i cjenika; prazno = kao zadnji račun'}
           >
             <BrojUnos vrijednost={r.zadaniIznos} promjena={(v) => setR({ ...r, zadaniIznos: v })} />
           </Polje>
@@ -196,7 +207,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
             <Polje oznaka="Obavijest o plaćanju" pomoc={r.danPlacanja ? undefined : 'treba upisati dan plaćanja'}>
               <select value={r.obavijest ?? 'trajna'} onChange={(e) => setR({ ...r, obavijest: e.target.value as VrstaObavijesti })}>
                 <option value="do-roka">do roka</option>
-                <option value="trajna">nakon roka</option>
+                <option value="trajna">do poništavanja</option>
                 <option value="ne">bez obavijesti</option>
               </select>
             </Polje>
@@ -254,7 +265,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
           </>
         )}
         {imaPlatitelje(podaci) && (
-          <Polje oznaka="Tko plaća" pomoc="za nova plaćanja i procjene; stara plaćanja se ne mijenjaju">
+          <Polje oznaka="Tko plaća">
             <PlatiteljOdabir vrijednost={r.platitelj} promjena={(v) => setR({ ...r, platitelj: v })} />
           </Polje>
         )}

@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { bojaGrupe } from './ui/common';
+import { poredaneRezije } from './domain/calc';
+import { odjava, prijavljeniRacun } from './storage/onedrive';
 import type { Podaci } from './domain/types';
 import type { Izvor } from './storage/izvor';
 import { zapamtiIzvor } from './storage/izvor';
@@ -36,7 +38,12 @@ const NAV: { ruta: Ruta; naziv: string; ikona: string }[] = [
 
 function StatusSpremanja() {
   const { status, preuzmiKopiju, ponovnoUcitaj } = useStanje();
-  if (status.vrsta === 'spremanje') return <span className="status">Spremanje…</span>;
+  if (status.vrsta === 'spremanje')
+    return (
+      <span className="status">
+        <span className="vrtuljak" aria-hidden /> Spremanje…
+      </span>
+    );
   if (status.vrsta === 'nespremljeno')
     return (
       <span className="status upozorenje">
@@ -49,7 +56,37 @@ function StatusSpremanja() {
         ⚠ {status.poruka} <button className="tekst-gumb" onClick={ponovnoUcitaj}>Učitaj ponovno</button>
       </span>
     );
-  return <span className="status muted">✓ Spremljeno</span>;
+  return null;
+}
+
+/** Prijavljeni Microsoft račun; klik otvara odjavu. */
+function Profil() {
+  const { izvor, pricekajSpremanje } = useStanje();
+  const [racun, setRacun] = useState<string | null>(null);
+  const [otvoren, setOtvoren] = useState(false);
+  useEffect(() => {
+    if (izvor.vrsta === 'onedrive') prijavljeniRacun().then((a) => setRacun(a?.username ?? null));
+  }, [izvor]);
+  if (!racun) return null;
+  const odjaviSe = async () => {
+    await pricekajSpremanje();
+    await odjava();
+    window.location.reload();
+  };
+  return (
+    <div className="profil">
+      <button className="profil-gumb" onClick={() => setOtvoren(!otvoren)} aria-expanded={otvoren} title={racun}>
+        <span className="avatar" aria-hidden>{racun[0].toUpperCase()}</span>
+        <span className="profil-mail">{racun}</span>
+      </button>
+      {otvoren && (
+        <div className="profil-izbornik">
+          <span className="muted mali">{racun}</span>
+          <button onClick={odjaviSe}>Odjava</button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Ljuska() {
@@ -66,7 +103,7 @@ function Ljuska() {
   };
   const aktivno = (r: Ruta) => r.stranica === ruta.stranica || (r.stranica === 'rezije' && ruta.stranica === 'rezija' && !podaci.rezije.find((x) => x.id === ruta.id && (x.vrsta === 'obrok' || x.vrsta === 'kredit'))) || (r.stranica === 'obroci' && ruta.stranica === 'rezija' && !!podaci.rezije.find((x) => x.id === ruta.id && (x.vrsta === 'obrok' || x.vrsta === 'kredit')));
   // podizbornik: aktivne režije pod "Režije", obroci i krediti pod "Obroci"
-  const aktivne = podaci.rezije.filter((r) => r.aktivna).sort((a, b) => a.redoslijed - b.redoslijed);
+  const aktivne = poredaneRezije(podaci.rezije.filter((r) => r.aktivna));
   const jeObrok = (r: { vrsta: string }) => r.vrsta === 'obrok' || r.vrsta === 'kredit';
   const podstavke: Partial<Record<Ruta['stranica'], typeof aktivne>> = {
     rezije: aktivne.filter((r) => !jeObrok(r)),
@@ -103,9 +140,13 @@ function Ljuska() {
           ))}
         </div>
         <StatusSpremanja />
+        <Profil />
       </nav>
       <main>
-        <div className="mob-status"><StatusSpremanja /></div>
+        <div className="mob-status">
+          <StatusSpremanja />
+          <Profil />
+        </div>
         {ruta.stranica === 'pregled' && <Pregled idi={idi} />}
         {ruta.stranica === 'rezije' && <RezijeStranica idi={idi} />}
         {ruta.stranica === 'rezija' && <RezijaStranica key={ruta.id} id={ruta.id} idi={idi} />}

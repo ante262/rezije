@@ -54,6 +54,8 @@ export function BrojUnos(props: {
   autoFocus?: boolean;
   placeholder?: string;
   velik?: boolean;
+  /** strelice gore/dolje mijenjaju broj za 1 */
+  strelice?: boolean;
 }) {
   const [tekst, setTekst] = useState(props.vrijednost === undefined ? '' : String(props.vrijednost).replace('.', ','));
   useEffect(() => {
@@ -68,6 +70,17 @@ export function BrojUnos(props: {
       value={tekst}
       autoFocus={props.autoFocus}
       placeholder={props.placeholder}
+      onKeyDown={
+        props.strelice
+          ? (e) => {
+              if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+              e.preventDefault();
+              const v = Math.round(((props.vrijednost ?? 0) + (e.key === 'ArrowUp' ? 1 : -1)) * 100) / 100;
+              setTekst(String(v).replace('.', ','));
+              props.promjena(v);
+            }
+          : undefined
+      }
       onChange={(e) => {
         setTekst(e.target.value);
         const t = e.target.value.trim().replace(/\s/g, '').replace(',', '.');
