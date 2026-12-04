@@ -1,5 +1,17 @@
-import { useMemo, useState } from 'react';
-import { filtrirajMjesec, imaPlatitelje, platiteljiStavke, poPlatiteljima, pregledMjeseca, prviMjesec, trenutniPrag, zadaniPlatitelj, type StavkaMjeseca } from '../domain/calc';
+import { useMemo, useState, type ReactNode } from 'react';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import {
+  filtrirajMjesec,
+  imaPlatitelje,
+  platiteljiStavke,
+  poPlatiteljima,
+  pregledMjeseca,
+  premjestiReziju,
+  prviMjesec,
+  trenutniPrag,
+  zadaniPlatitelj,
+  type StavkaMjeseca,
+} from '../domain/calc';
 import { broj, datumUMjesecu, danas, dodajMjesece, eur, mjesec, nazivMjeseca, rasponMjeseci, round2 } from '../domain/dates';
 import type { Placanje } from '../domain/types';
 import { useStanje } from '../state';
@@ -9,9 +21,14 @@ import { OcitanjeForma } from './Brojilo';
 import { PlacanjeForma } from './Placanja';
 import { OdvozForma } from './Odvoz';
 import { Podsjetnici } from './Podsjetnici';
+import { Povlacenje, usePovlacenje } from './Poredak';
 import type { Rezija } from '../domain/types';
 
-const NAZIVI_OCITANJA: Record<string, string> = { struja: 'Očitanje struje', voda: 'Očitanje vode', plin: 'Očitanje plina' };
+const NAZIVI_OCITANJA: Record<string, string> = {
+  struja: 'Očitanje struje',
+  voda: 'Očitanje vode',
+  plin: 'Očitanje plina',
+};
 const gumbOcitanja = (r: Rezija) => NAZIVI_OCITANJA[r.naziv.trim().toLowerCase()] ?? `Očitanje: ${r.naziv}`;
 import type { Ruta } from '../App';
 
@@ -27,7 +44,7 @@ const UNAPRIJED = [
 ] as const;
 
 export function Pregled(props: { idi: (r: Ruta) => void }) {
-  const { podaci, sada, serije, platitelj, unaprijed, setUnaprijed } = useStanje();
+  const { podaci, izmijeni, sada, serije, platitelj, unaprijed, setUnaprijed } = useStanje();
   const platitelji = podaci.postavke.platitelji;
   const zadani = zadaniPlatitelj(podaci);
   const svi = useMemo(() => new Map<string, ReturnType<typeof pregledMjeseca>>(), [podaci, sada, serije]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,7 +69,10 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
   }, [svi, platitelj, raspon, prvi, zadnji]); // eslint-disable-line react-hooks/exhaustive-deps
   const gr = grupe(podaci);
   const grafPodaci = mjeseci.map((m) => {
-    const o: Record<string, number | string | boolean> = { mjesec: m.mjesec, procjena: m.mjesec > sada || (m.mjesec === sada && m.ocekivano > 0) };
+    const o: Record<string, number | string | boolean> = {
+      mjesec: m.mjesec,
+      procjena: m.mjesec > sada || (m.mjesec === sada && m.ocekivano > 0),
+    };
     for (const g of gr) o[g] = round2(m.stavke.filter((s) => s.rezija.grupa === g).reduce((a, s) => a + s.iznos + s.naknada, 0));
     return o as { mjesec: string; procjena: boolean } & Record<string, number>;
   });
@@ -99,12 +119,18 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
         <h1>Pregled</h1>
         <div className="akcije">
           {brojila.map((r) => (
-            <button key={r.id} onClick={() => setOcitanje(r.id)}>{gumbOcitanja(r)}</button>
+            <button key={r.id} onClick={() => setOcitanje(r.id)}>
+              {gumbOcitanja(r)}
+            </button>
           ))}
           {smeca.map((r) => (
-            <button key={r.id} onClick={() => setOdvoz(r.id)}>+ Odvoz{smeca.length > 1 ? ` (${r.naziv})` : ''}</button>
+            <button key={r.id} onClick={() => setOdvoz(r.id)}>
+              + Odvoz{smeca.length > 1 ? ` (${r.naziv})` : ''}
+            </button>
           ))}
-          <button className="primarno" onClick={() => setPlacanje({})}>+ Plaćanje</button>
+          <button className="primarno" onClick={() => setPlacanje({})}>
+            + Plaćanje
+          </button>
         </div>
       </div>
 
@@ -114,11 +140,7 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
         <div className="filteri">
           <span className="muted mali">Platitelj</span>
           <PlatiteljFilter />
-          {platitelj !== null && (
-            <span className="muted mali">
-              ukupno za sve ovaj mjesec: {eur(mjesecSvi(sada).ukupno)}
-            </span>
-          )}
+          {platitelj !== null && <span className="muted mali">ukupno za sve ovaj mjesec: {eur(mjesecSvi(sada).ukupno)}</span>}
         </div>
       )}
 
@@ -135,7 +157,10 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
           <span className="plocica-opis">
             {neplaceno.length === 0
               ? 'sve je plaćeno ✓'
-              : `${neplaceno.length} ${neplaceno.length === 1 ? 'račun' : 'računa'}: ${neplaceno.slice(0, 4).map((s) => s.rezija.naziv).join(', ')}${neplaceno.length > 4 ? ` i još ${neplaceno.length - 4}` : ''}`}
+              : `${neplaceno.length} ${neplaceno.length === 1 ? 'račun' : 'računa'}: ${neplaceno
+                  .slice(0, 4)
+                  .map((s) => s.rezija.naziv)
+                  .join(', ')}${neplaceno.length > 4 ? ` i još ${neplaceno.length - 4}` : ''}`}
           </span>
         </button>
         <div className="plocica">
@@ -161,8 +186,17 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
               {prag.procjena > prag.prag && <Oznaka vrsta="upozorenje">iznad praga</Oznaka>}
             </span>
             <span className="traka" aria-hidden>
-              <span style={{ width: `${Math.min(100, (prag.stvarno / prag.prag) * 100)}%` }} />
-              <span className="procjena" style={{ width: `${Math.max(0, Math.min(100, ((prag.procjena - prag.stvarno) / prag.prag) * 100))}%` }} />
+              <span
+                style={{
+                  width: `${Math.min(100, (prag.stvarno / prag.prag) * 100)}%`,
+                }}
+              />
+              <span
+                className="procjena"
+                style={{
+                  width: `${Math.max(0, Math.min(100, ((prag.procjena - prag.stvarno) / prag.prag) * 100))}%`,
+                }}
+              />
             </span>
           </button>
         )}
@@ -175,19 +209,28 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
             <span className="muted mali">unatrag</span>
             <div className="segment" role="group" aria-label="Razdoblje unatrag">
               {RASPONI.map((r) => (
-                <button key={r.id} className={raspon === r.id ? 'aktivno' : ''} onClick={() => setRaspon(r.id)}>{r.naziv}</button>
+                <button key={r.id} className={raspon === r.id ? 'aktivno' : ''} onClick={() => setRaspon(r.id)}>
+                  {r.naziv}
+                </button>
               ))}
             </div>
             <span className="muted mali">procjena</span>
             <div className="segment" role="group" aria-label="Procjena unaprijed">
               {UNAPRIJED.map((r) => (
-                <button key={r.id} className={unaprijed === r.id ? 'aktivno' : ''} onClick={() => setUnaprijed(r.id)}>{r.naziv}</button>
+                <button key={r.id} className={unaprijed === r.id ? 'aktivno' : ''} onClick={() => setUnaprijed(r.id)}>
+                  {r.naziv}
+                </button>
               ))}
             </div>
           </div>
         }
       >
-        <MjesecniGraf podaci={grafPodaci} serije={gr.filter((g) => grafPodaci.some((d) => d[g] > 0)).map((g) => ({ kljuc: g, boja: bojaGrupe(podaci, g) }))} odabran={odabran} klik={setOdabran} />
+        <MjesecniGraf
+          podaci={grafPodaci}
+          serije={gr.filter((g) => grafPodaci.some((d) => d[g] > 0)).map((g) => ({ kljuc: g, boja: bojaGrupe(podaci, g) }))}
+          odabran={odabran}
+          klik={setOdabran}
+        />
         <p className="biljeska">Svjetliji stupci su procjena. Klikni na stupac za detalje mjeseca.</p>
       </Kartica>
 
@@ -197,77 +240,136 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
         akcije={
           <span className="zbroj">
             {raspodjela.map((x) => (
-              <span key={x.platitelj} className="muted">{x.platitelj} <b>{eur(x.mjesec.ukupno)}</b></span>
+              <span key={x.platitelj} className="muted">
+                {x.platitelj} <b>{eur(x.mjesec.ukupno)}</b>
+              </span>
             ))}
-            {ovaj.placeno > 0 && <span>plaćeno <b>{eur(ovaj.placeno)}</b></span>}
+            {ovaj.placeno > 0 && (
+              <span>
+                plaćeno <b>{eur(ovaj.placeno)}</b>
+              </span>
+            )}
             {ovaj.ocekivano > 0 && (
               <span>
                 {odabran === sada ? 'još za platiti' : odabran > sada ? 'procjena' : 'očekivano'} <b>{eur(ovaj.ocekivano)}</b>
               </span>
             )}
-            <span>{platitelj !== null ? `${platitelj} ukupno` : 'ukupno'} <b>{eur(ovaj.ukupno)}</b></span>
-            {platitelj !== null && <span className="muted">svi <b>{eur(mjesecSvi(odabran).ukupno)}</b></span>}
+            <span>
+              {platitelj !== null ? `${platitelj} ukupno` : 'ukupno'} <b>{eur(ovaj.ukupno)}</b>
+            </span>
+            {platitelj !== null && (
+              <span className="muted">
+                svi <b>{eur(mjesecSvi(odabran).ukupno)}</b>
+              </span>
+            )}
           </span>
         }
       >
         <div className="tablica-omot">
-          <table className="tablica">
-            <thead>
-              <tr>
-                <th className="oznaci">
-                  <input
-                    type="checkbox"
-                    aria-label="Označi sve"
-                    checked={sveOznacene}
-                    onChange={() => setOznacene(sveOznacene ? new Set() : new Set(ovaj.stavke.map((s) => s.rezija.id)))}
-                  />
-                </th>
-                <th>Režija</th>
-                <th>Status</th>
-                <th className="br">Iznos</th>
-                <th className="br sakrij-mob">Naknada</th>
-                {imaPlatitelje(podaci) && <th className="sakrij-mob">Platitelj</th>}
-                <th className="sakrij-mob">Napomena</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {ovaj.stavke.map((s) => (
-                <tr
-                  key={s.rezija.id}
-                  className={`klik${oznacene.has(s.rezija.id) ? ' oznaceno' : ''}`}
-                  onClick={() => props.idi({ stranica: 'rezija', id: s.rezija.id })}
-                >
-                  <td className="oznaci" onClick={(e) => { e.stopPropagation(); oznaci(s.rezija.id); }}>
-                    <input type="checkbox" aria-label={`Označi ${s.rezija.naziv}`} checked={oznacene.has(s.rezija.id)} readOnly tabIndex={-1} />
-                  </td>
-                  <td>
-                    <span className="tocka" style={{ background: bojaGrupe(podaci, s.rezija.grupa) }} />
-                    {s.rezija.naziv}
-                  </td>
-                  <td>
-                    {s.status === 'placeno' && <Oznaka vrsta="placeno">plaćeno</Oznaka>}
-                    {s.status === 'ocekivano' && <Oznaka vrsta="ocekivano">očekivano</Oznaka>}
-                    {s.status === 'automatski' && <Oznaka vrsta="automatski">rata</Oznaka>}
-                  </td>
-                  <td className="br">{s.status === 'ocekivano' ? '~' : ''}{eur(s.iznos)}</td>
-                  <td className="br muted sakrij-mob">{s.naknada ? eur(s.naknada) : ''}</td>
-                  {imaPlatitelje(podaci) && (
-                    <td className="muted sakrij-mob">{platiteljiStavke(s, zadani).join(', ')}</td>
-                  )}
-                  <td className="muted sakrij-mob">{s.napomena ?? s.placanja.map((x) => x.napomena).filter(Boolean).join('; ')}</td>
-                  <td className="br">
-                    {s.status === 'ocekivano' && (
-                      <button className="malo" onClick={(e) => { e.stopPropagation(); plati(s); }}>Plati</button>
-                    )}
-                  </td>
+          <Povlacenje
+            spusteno={(id, naId) =>
+              izmijeni((p) => ({
+                ...p,
+                rezije: premjestiReziju(p.rezije, id.slice(2), naId.slice(2)),
+              }))
+            }
+          >
+            <table className="tablica">
+              <thead>
+                <tr>
+                  <th className="oznaci">
+                    <input
+                      type="checkbox"
+                      aria-label="Označi sve"
+                      checked={sveOznacene}
+                      onChange={() => setOznacene(sveOznacene ? new Set() : new Set(ovaj.stavke.map((s) => s.rezija.id)))}
+                    />
+                  </th>
+                  <th>Režija</th>
+                  <th>Status</th>
+                  <th className="br">Iznos</th>
+                  <th className="br sakrij-mob">Naknada</th>
+                  {imaPlatitelje(podaci) && <th className="sakrij-mob">Platitelj</th>}
+                  <th className="sakrij-mob">Napomena</th>
+                  <th />
                 </tr>
-              ))}
-              {!ovaj.stavke.length && (
-                <tr><td colSpan={8} className="prazno">Nema troškova u ovom mjesecu.</td></tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <SortableContext items={ovaj.stavke.map((s) => `r:${s.rezija.id}`)} strategy={verticalListSortingStrategy}>
+                <tbody>
+                  {ovaj.stavke.map((s) => (
+                    <RedPovlacenja
+                      key={s.rezija.id}
+                      id={`r:${s.rezija.id}`}
+                      grupa={s.rezija.grupa}
+                      className={`klik${oznacene.has(s.rezija.id) ? ' oznaceno' : ''}`}
+                      onClick={() => props.idi({ stranica: 'rezija', id: s.rezija.id })}
+                      rucka={(rucka) => (
+                        <>
+                          <td
+                            className="oznaci"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              oznaci(s.rezija.id);
+                            }}
+                          >
+                            <input type="checkbox" aria-label={`Označi ${s.rezija.naziv}`} checked={oznacene.has(s.rezija.id)} readOnly tabIndex={-1} />
+                          </td>
+                          <td className="s-ruckom">
+                            {rucka}
+                            <span
+                              className="tocka"
+                              style={{
+                                background: bojaGrupe(podaci, s.rezija.grupa),
+                              }}
+                            />
+                            {s.rezija.naziv}
+                          </td>
+                          <td>
+                            {s.status === 'placeno' && <Oznaka vrsta="placeno">plaćeno</Oznaka>}
+                            {s.status === 'ocekivano' && <Oznaka vrsta="ocekivano">očekivano</Oznaka>}
+                            {s.status === 'automatski' && <Oznaka vrsta="automatski">rata</Oznaka>}
+                          </td>
+                          <td className="br">
+                            {s.status === 'ocekivano' ? '~' : ''}
+                            {eur(s.iznos)}
+                          </td>
+                          <td className="br muted sakrij-mob">{s.naknada ? eur(s.naknada) : ''}</td>
+                          {imaPlatitelje(podaci) && <td className="muted sakrij-mob">{platiteljiStavke(s, zadani).join(', ')}</td>}
+                          <td className="muted sakrij-mob">
+                            {s.napomena ??
+                              s.placanja
+                                .map((x) => x.napomena)
+                                .filter(Boolean)
+                                .join('; ')}
+                          </td>
+                          <td className="br">
+                            {s.status === 'ocekivano' && (
+                              <button
+                                className="malo"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  plati(s);
+                                }}
+                              >
+                                Plati
+                              </button>
+                            )}
+                          </td>
+                        </>
+                      )}
+                    />
+                  ))}
+                  {!ovaj.stavke.length && (
+                    <tr>
+                      <td colSpan={8} className="prazno">
+                        Nema troškova u ovom mjesecu.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </SortableContext>
+            </table>
+          </Povlacenje>
         </div>
         {oznaceneStavke.length > 0 && (
           <div className="zbroj-oznacenih" role="status">
@@ -281,7 +383,9 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
                 return napomene.length ? <span className="muted mali"> ({napomene.join(', ')})</span> : null;
               })()}
             </span>
-            <button className="tekst-gumb" onClick={() => setOznacene(new Set())}>Poništi</button>
+            <button className="tekst-gumb" onClick={() => setOznacene(new Set())}>
+              Poništi
+            </button>
           </div>
         )}
       </Kartica>
@@ -290,5 +394,15 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
       {odvoz && <OdvozForma rezijaId={odvoz} zatvori={() => setOdvoz(null)} />}
       {ocitanje && <OcitanjeForma rezijaId={ocitanje} zatvori={() => setOcitanje(null)} />}
     </div>
+  );
+}
+
+/** Redak tablice koji se povlači za ručku (u prvoj ćeliji s nazivom). */
+function RedPovlacenja(props: { id: string; grupa: string; className: string; onClick: () => void; rucka: (r: ReactNode) => ReactNode }) {
+  const p = usePovlacenje(props.id, { vrsta: 'rezija', grupa: props.grupa });
+  return (
+    <tr ref={p.ref} style={p.stil} className={`${props.className}${p.vuce ? ' vuce' : ''}`} onClick={props.onClick}>
+      {props.rucka(p.rucka)}
+    </tr>
   );
 }

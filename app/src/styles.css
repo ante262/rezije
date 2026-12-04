@@ -1227,3 +1227,79 @@ nav a.roditelj {
     animation-duration: 3s;
   }
 }
+
+.nav-red {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.nav-red > a {
+  flex: 1;
+  min-width: 0;
+}
+.nav-otvori {
+  border: none;
+  background: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: transform 0.15s;
+  flex: none;
+}
+.nav-otvori:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.nav-otvori.otvoreno {
+  transform: rotate(90deg);
+}
+.rucka {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  min-height: 28px;
+  margin-right: 4px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  flex: none;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+.rucka:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.vuce {
+  opacity: 0.9;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  background: var(--surface);
+}
+.vuce .rucka {
+  cursor: grabbing;
+}
+.popis-red {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.popis-red:last-child {
+  border-bottom: none;
+}
+.popis-red > .popis-stavka {
+  flex: 1;
+  min-width: 0;
+  border-bottom: none;
+}
+.kartica-zaglavlje h3 .rucka {
+  margin-left: -6px;
+}
+td.s-ruckom .rucka {
+  margin-left: -6px;
+}
