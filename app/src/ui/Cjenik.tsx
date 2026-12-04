@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { cjenikZa, obracunaj, razdobljaCjenika } from '../domain/calc';
 import { broj, dodajMjesece, eur, nazivMjeseca } from '../domain/dates';
-import type { Osnovica, Rezija, StavkaCjenika } from '../domain/types';
+import type { Osnovica, Rezija, StavkaCjenika, TarifniModel } from '../domain/types';
+import { cjenikIzPredloska, dvotarifno, predlosciZa } from '../domain/predlosci';
 import { noviId, useStanje } from '../state';
 import { BrojUnos, Kartica, Modal, Polje } from './common';
 
@@ -30,7 +31,11 @@ const OSNOVICE: Record<Rezija['vrsta'], { id: Osnovica; naziv: string }[]> = {
 
 const cijena = (x: number) => new Intl.NumberFormat('hr-HR', { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(x);
 
-const nazivOsnovice = (r: Rezija, o: Osnovica) => OSNOVICE[r.vrsta].find((x) => x.id === o)?.naziv ?? o;
+// Plavi model (jednotarifni): sve po kWh, bez NT
+const osnovice = (r: Pick<Rezija, 'vrsta' | 'tarifniModel'>) =>
+  r.vrsta === 'struja' && !dvotarifno(r) ? OSNOVICE.struja.filter((o) => o.id !== 'nt').map((o) => (o.id === 'vt' ? { ...o, naziv: 'po kWh' } : o)) : OSNOVICE[r.vrsta];
+
+const nazivOsnovice = (r: Rezija, o: Osnovica) => osnovice(r).find((x) => x.id === o)?.naziv ?? o;
 
 function UrediCjenik(props: { r: Rezija; od?: string; zatvori: () => void }) {
   const { podaci, izmijeni, serije, sada } = useStanje();
@@ -49,6 +54,19 @@ function UrediCjenik(props: { r: Rezija; od?: string; zatvori: () => void }) {
       : [{ id: noviId('c'), rezijaId: r.id, vrijediOd: sada, stavka: 'PDV', osnovica: 'pdv', cijena: 0.13, uPdv: false, zaokruzi: false }],
   );
   const promijeni = (i: number, izmjena: Partial<StavkaCjenika>) => setStavke(stavke.map((s, j) => (j === i ? { ...s, ...izmjena } : s)));
+  const predlosci = novi ? predlosciZa(r.vrsta) : [];
+  const [predlozak, setPredlozak] = useState('');
+  const [model, setModel] = useState<TarifniModel | undefined>(r.tarifniModel);
+  const uzmiPredlozak = (id: string) => {
+    setPredlozak(id);
+    const p = predlosci.find((x) => x.id === id);
+    if (!p) return;
+    const pocetak = zadnji ? od : p.vrijediOd;
+    setStavke(cjenikIzPredloska(p, r.id, pocetak, () => noviId('c')));
+    if (!zadnji) setOd(pocetak);
+    if (p.tarifniModel) setModel(p.tarifniModel);
+  };
+  const rm = { ...r, tarifniModel: model };
 
   // primjer: potrošnja zadnjeg mjeseca s ovim cjenikom
   const primjer = (serije.get(r.id) ?? []).filter((x) => x.izvor === 'ocitanje').pop();
@@ -59,6 +77,7 @@ function UrediCjenik(props: { r: Rezija; od?: string; zatvori: () => void }) {
     props.zatvori();
     await izmijeni((d) => ({
       ...d,
+      rezije: model !== r.tarifniModel ? d.rezije.map((x) => (x.id === r.id ? { ...x, tarifniModel: model === 'plavi' ? model : undefined } : x)) : d.rezije,
       cjenici: [
         ...d.cjenici.filter((c) => !(c.rezijaId === r.id && (c.vrijediOd === od || c.vrijediOd === props.od))),
         ...stavke.filter((s) => s.stavka.trim()).map((s) => ({ ...s, vrijediOd: od, rezijaId: r.id })),
@@ -74,6 +93,18 @@ function UrediCjenik(props: { r: Rezija; od?: string; zatvori: () => void }) {
   return (
     <Modal naslov={novi ? 'Novi cjenik' : `Cjenik od ${nazivMjeseca(props.od!)}`} zatvori={props.zatvori} sirok>
       <div className="forma">
+        {predlosci.length > 0 && (
+          <Polje oznaka="Predložak">
+            <select value={predlozak} onChange={(e) => uzmiPredlozak(e.target.value)}>
+              <option value="">{zadnji ? 'kopija zadnjeg cjenika' : 'bez predloška'}</option>
+              {predlosci.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.naziv}
+                </option>
+              ))}
+            </select>
+          </Polje>
+        )}
         <Polje oznaka="Vrijedi od mjeseca potrošnje" pomoc={postoji ? 'cjenik za taj mjesec već postoji i bit će zamijenjen' : undefined}>
           <input type="month" value={od} onChange={(e) => setOd(e.target.value)} />
         </Polje>
@@ -97,7 +128,7 @@ function UrediCjenik(props: { r: Rezija; od?: string; zatvori: () => void }) {
                 <td><input value={s.stavka} onChange={(e) => promijeni(i, { stavka: e.target.value })} /></td>
                 <td>
                   <select value={s.osnovica} onChange={(e) => promijeni(i, { osnovica: e.target.value as Osnovica })}>
-                    {OSNOVICE[r.vrsta].map((o) => (
+                    {osnovice(rm).map((o) => (
                       <option key={o.id} value={o.id}>{o.naziv}</option>
                     ))}
                   </select>
@@ -121,7 +152,7 @@ function UrediCjenik(props: { r: Rezija; od?: string; zatvori: () => void }) {
       <button
         className="tekst-gumb"
         onClick={() =>
-          setStavke([...stavke, { id: noviId('c'), rezijaId: r.id, vrijediOd: od, stavka: '', osnovica: OSNOVICE[r.vrsta][0].id, cijena: 0, uPdv: true, zaokruzi: r.vrsta === 'struja' }])
+          setStavke([...stavke, { id: noviId('c'), rezijaId: r.id, vrijediOd: od, stavka: '', osnovica: osnovice(rm)[0].id, cijena: 0, uPdv: true, zaokruzi: r.vrsta === 'struja' }])
         }
       >
         + Dodaj stavku
@@ -130,7 +161,7 @@ function UrediCjenik(props: { r: Rezija; od?: string; zatvori: () => void }) {
         <div className="izracun">
           <div>
             <span className="muted">
-              Primjer za {nazivMjeseca(primjer.mjesec)} ({r.vrsta === 'struja' ? `${broj(primjer.vt)} + ${broj(primjer.nt)} kWh` : `${broj(primjer.kolicina)}`})
+              Primjer za {nazivMjeseca(primjer.mjesec)} ({r.vrsta === 'struja' ? (dvotarifno(rm) ? `${broj(primjer.vt)} + ${broj(primjer.nt)} kWh` : `${broj(primjer.vt + primjer.nt)} kWh`) : `${broj(primjer.kolicina)}`})
             </span>
             <b>{eur(obr.ukupno)}</b>
             <span className="muted">osnovica s PDV-om {eur(obr.osnovicaPdv)} + PDV {eur(obr.pdv)} + bez PDV-a {eur(obr.bezPdv)}</span>

@@ -5,6 +5,7 @@ import type { Ocitanje, Placanje, Rezija } from '../domain/types';
 import { noviId, useStanje } from '../state';
 import { OcitanjeForma } from './Brojilo';
 import { PlacanjeForma } from './Placanja';
+import { dvotarifno } from '../domain/predlosci';
 import { hepUFirefoxu, jeAndroid, vanjskiLink } from './common';
 
 /** Gumb koji kopira broj (bez točaka) za lijepljenje na stranicu distributera. */
@@ -38,8 +39,8 @@ export function PrijavaOcitanja(props: { r: Rezija; o?: Partial<Ocitanje> }) {
     <span className="prijava-ocitanja">
       {mjesto && <Kopiraj oznaka={nazivBrojaMjesta(r)} v={mjesto} />}
       {sifra && r.vrsta !== 'struja' && <Kopiraj oznaka="Šifra" v={sifra} />}
-      {imaVrijednost && <Kopiraj oznaka={r.vrsta === 'struja' ? 'VT' : 'stanje'} v={o!.vrijednost!} />}
-      {r.vrsta === 'struja' && o?.nt !== undefined && <Kopiraj oznaka="NT" v={o.nt} />}
+      {imaVrijednost && <Kopiraj oznaka={dvotarifno(r) ? 'VT' : 'stanje'} v={o!.vrijednost!} />}
+      {dvotarifno(r) && o?.nt !== undefined && <Kopiraj oznaka="NT" v={o.nt} />}
       {link && (
         <a className="gumb malo" {...vanjskiLink(link)}>
           Otvori {prijavaZa(r)} ↗

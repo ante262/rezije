@@ -65,6 +65,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
       obavijestDana: r.vrsta !== 'jednokratno' ? r.obavijestDana : undefined,
       rokOcitanja: r.rokOcitanja?.trim() || undefined,
       prijavaKome: r.prijavaKome?.trim() || undefined,
+      tarifniModel: r.vrsta === 'struja' && r.tarifniModel === 'plavi' ? 'plavi' : undefined,
       prijavaLink: r.prijavaLink?.trim() || undefined,
       brojMjesta: r.brojMjesta?.trim() || undefined,
       sifraPrijave: r.sifraPrijave?.trim() || undefined,
@@ -221,6 +222,14 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
         {r.vrsta !== 'jednokratno' && (
           <Polje oznaka="Dan plaćanja" pomoc="u mjesecu (neobavezno)">
             <BrojUnos vrijednost={r.danPlacanja} promjena={(v) => setR({ ...r, danPlacanja: v })} />
+          </Polje>
+        )}
+        {r.vrsta === 'struja' && (
+          <Polje oznaka="Tarifni model">
+            <select value={r.tarifniModel ?? 'bijeli'} onChange={(e) => setR({ ...r, tarifniModel: e.target.value === 'plavi' ? 'plavi' : undefined })}>
+              <option value="bijeli">Bijeli (VT i NT)</option>
+              <option value="plavi">Plavi (jedna tarifa)</option>
+            </select>
           </Polje>
         )}
         {(r.vrsta === 'struja' || r.vrsta === 'voda') && (
