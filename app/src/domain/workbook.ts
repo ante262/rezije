@@ -32,6 +32,7 @@ const SHEME: Record<'rezije' | 'placanja' | 'ocitanja' | 'cjenici' | 'vauceri' |
       { kljuc: 'platitelj', naslov: 'Platitelj', tip: 'tekst', sirina: 12 },
       { kljuc: 'rokOcitanja', naslov: 'Rok očitanja', tip: 'tekst', sirina: 12 },
       { kljuc: 'prijavaKome', naslov: 'Prijava očitanja', tip: 'tekst', sirina: 14 },
+      { kljuc: 'tarifniModel', naslov: 'Tarifni model', tip: 'tekst', sirina: 10 },
       { kljuc: 'prijavaLink', naslov: 'Link za prijavu', tip: 'tekst', sirina: 30 },
       { kljuc: 'brojMjesta', naslov: 'Broj mjesta / brojila', tip: 'tekst', sirina: 16 },
       { kljuc: 'sifraPrijave', naslov: 'Šifra za prijavu', tip: 'tekst', sirina: 14 },
@@ -262,7 +263,7 @@ export function workbookUPodatke(wb: XLSX.WorkBook): Podaci {
     }
   }
   const ocitanja = t<Podaci['ocitanja'][number]>('ocitanja').map((o) => ({ ...o, prijavljeno: o.prijavljeno || undefined }));
-  const rezije = t<Podaci['rezije'][number]>('rezije').map((r) => ({ ...r, obavijest: vrstaObavijesti(r.obavijest), aktivna: r.aktivna ?? true, redoslijed: r.redoslijed ?? 99, grupa: r.grupa ?? 'Ostalo' }));
+  const rezije = t<Podaci['rezije'][number]>('rezije').map((r) => ({ ...r, obavijest: vrstaObavijesti(r.obavijest), tarifniModel: String(r.tarifniModel ?? '').toLowerCase() === 'plavi' ? ('plavi' as const) : undefined, aktivna: r.aktivna ?? true, redoslijed: r.redoslijed ?? 99, grupa: r.grupa ?? 'Ostalo' }));
   const cjenici = t<Podaci['cjenici'][number]>('cjenici').map((c) => ({ ...c, uPdv: c.uPdv ?? false, zaokruzi: c.zaokruzi ?? false }));
   return {
     rezije,

@@ -5,6 +5,7 @@ import type { Ocitanje, Podaci, Rezija } from '../domain/types';
 import { noviId, useStanje } from '../state';
 import { BrojUnos, Kartica, Modal, Oznaka, Polje, hepUFirefoxu, jeAndroid, vanjskiLink } from './common';
 import { GodisnjiGraf } from './Grafovi';
+import { dvotarifno } from '../domain/predlosci';
 import { OdvozForma, OdvoziKartice, OdvoziPlocice } from './Odvoz';
 import { Podsjetnici, PrijavaOcitanja } from './Podsjetnici';
 import { PlacanjeForma } from './Placanja';
@@ -25,6 +26,7 @@ function zadnjeOcitanje(p: Podaci, rezijaId: string): Ocitanje | undefined {
 export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zatvori: () => void }) {
   const { podaci, izmijeni, sada } = useStanje();
   const r = podaci.rezije.find((x) => x.id === props.rezijaId)!;
+  const dvo = dvotarifno(r);
   const smece = r.vrsta === 'smece';
   const zadnje = zadnjeOcitanje(podaci, r.id);
   const [o, setO] = useState<Partial<Ocitanje>>(
@@ -32,7 +34,7 @@ export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zat
       datum: smece ? `${dodajMjesece(sada, -1)}-01` : danas(),
       vrsta: smece ? 'odvozi' : 'ocitanje',
       vrijednost: smece ? undefined : zadnje?.vrijednost,
-      nt: r.vrsta === 'struja' ? zadnje?.nt : undefined,
+      nt: dvo ? zadnje?.nt : undefined,
     },
   );
   const [zamjena, setZamjena] = useState(false);
@@ -48,12 +50,12 @@ export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zat
       out.push({ id: noviId('o'), rezijaId: r.id, datum: o.datum!, vrsta: 'zamjena', vrijednost: staroVt, nt: staroNt, napomena: 'zamjena brojila – završno stanje starog' });
     out.push({
       id: o.id ?? noviId('o'), rezijaId: r.id, datum: o.datum!, vrsta: o.vrsta ?? 'ocitanje',
-      vrijednost: o.vrijednost!, nt: r.vrsta === 'struja' ? o.nt : undefined,
+      vrijednost: o.vrijednost!, nt: dvo ? o.nt : undefined,
       prijavljeno: !smece && o.prijavljeno ? true : undefined, napomena: o.napomena?.trim() || undefined,
     });
     return out;
   };
-  const ok = o.datum && o.vrijednost !== undefined && (r.vrsta !== 'struja' || o.nt !== undefined);
+  const ok = o.datum && o.vrijednost !== undefined && (!dvo || o.nt !== undefined);
 
   // u mjesecu vrijedi jedno očitanje: novo zamjenjuje postojeće za taj mjesec (smeće: broj odvoza za mjesec)
   const vrstaZapisa = o.vrsta ?? 'ocitanje';
@@ -120,10 +122,10 @@ export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zat
             <Polje oznaka="Datum očitanja" siroko>
               <input type="date" value={o.datum ?? ''} onChange={(e) => setO({ ...o, datum: e.target.value })} />
             </Polje>
-            <Polje oznaka={r.vrsta === 'struja' ? 'Visoka tarifa (VT)' : 'Stanje brojila'} pomoc={zadnje && `zadnje: ${broj(zadnje.vrijednost)} (${prikazDatuma(zadnje.datum)})`}>
+            <Polje oznaka={dvo ? 'Visoka tarifa (VT)' : 'Stanje brojila'} pomoc={zadnje && `zadnje: ${broj(zadnje.vrijednost)} (${prikazDatuma(zadnje.datum)})`}>
               <BrojUnos velik strelice autoFocus vrijednost={o.vrijednost} promjena={(v) => setO({ ...o, vrijednost: v })} />
             </Polje>
-            {r.vrsta === 'struja' && (
+            {dvo && (
               <Polje oznaka="Niska tarifa (NT)" pomoc={zadnje?.nt !== undefined && `zadnje: ${broj(zadnje.nt)}`}>
                 <BrojUnos velik strelice vrijednost={o.nt} promjena={(v) => setO({ ...o, nt: v })} />
               </Polje>
@@ -147,10 +149,10 @@ export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zat
             </div>
             {zamjena && (
               <>
-                <Polje oznaka={r.vrsta === 'struja' ? 'Završno stanje starog (VT)' : 'Završno stanje starog brojila'}>
+                <Polje oznaka={dvo ? 'Završno stanje starog (VT)' : 'Završno stanje starog brojila'}>
                   <BrojUnos vrijednost={staroVt} promjena={setStaroVt} />
                 </Polje>
-                {r.vrsta === 'struja' && (
+                {dvo && (
                   <Polje oznaka="Završno stanje starog (NT)">
                     <BrojUnos vrijednost={staroNt} promjena={setStaroNt} />
                   </Polje>
@@ -173,7 +175,7 @@ export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zat
           <div>
             <span className="muted">Potrošnja za {nazivMjeseca(pregled.mjesec)}</span>
             <PrijePoslije prije={prije && (r.vrsta === 'struja' ? prije.vt + prije.nt : prije.kolicina)} poslije={r.vrsta === 'struja' ? pregled.vt + pregled.nt : pregled.kolicina} format={(v) => `${broj(v, 0)} ${jedinica(r)}`} />
-            {r.vrsta === 'struja' && (
+            {dvo && (
               <span className="muted">
                 VT {broj(pregled.vt)} · NT {broj(pregled.nt)}
               </span>
@@ -242,10 +244,10 @@ function ProcjenaForma(props: { r: Rezija; e: MjesecPotrosnje; zatvori: () => vo
         Automatska procjena uzima potrošnju iz istog mjeseca prošle godine. Ovdje je možeš ručno ispraviti.
       </p>
       <div className="forma">
-        <Polje oznaka={r.vrsta === 'struja' ? 'VT (kWh)' : `Potrošnja (${jedinica(r)})`}>
+        <Polje oznaka={dvotarifno(r) ? 'VT (kWh)' : `Potrošnja (${jedinica(r)})`}>
           <BrojUnos autoFocus vrijednost={vt} promjena={setVt} />
         </Polje>
-        {r.vrsta === 'struja' && (
+        {dvotarifno(r) && (
           <Polje oznaka="NT (kWh)">
             <BrojUnos vrijednost={nt} promjena={setNt} />
           </Polje>
@@ -342,7 +344,7 @@ export function BrojiloStranica(props: { r: Rezija }) {
             <span className="plocica-broj">{eur(sljedeci.zaPlatiti)}</span>
             <span className="plocica-opis">
               račun {eur(sljedeci.racun)}
-              {r.vrsta === 'struja' ? ` · ${broj(sljedeci.vt)} + ${broj(sljedeci.nt)} kWh` : ` · ${broj(sljedeci.kolicina)} ${jedinica(r)}`}
+              {dvotarifno(r) ? ` · ${broj(sljedeci.vt)} + ${broj(sljedeci.nt)} kWh` : r.vrsta === 'struja' ? ` · ${broj(sljedeci.vt + sljedeci.nt)} kWh` : ` · ${broj(sljedeci.kolicina)} ${jedinica(r)}`}
             </span>
           </div>
         )}
@@ -390,13 +392,13 @@ export function BrojiloStranica(props: { r: Rezija }) {
               <tr>
                 <th>Mjesec</th>
                 <th className="sakrij-mob">Očitanje</th>
-                {r.vrsta === 'struja' ? (
+                {dvotarifno(r) ? (
                   <>
                     <th className="br">VT</th>
                     <th className="br">NT</th>
                   </>
                 ) : (
-                  <th className="br">{r.vrsta === 'smece' ? 'Odvoza' : 'm³'}</th>
+                  <th className="br">{r.vrsta === 'smece' ? 'Odvoza' : jedinica(r)}</th>
                 )}
                 <th className="br">Račun</th>
                 <th className="br">Plaćeno</th>
@@ -422,7 +424,7 @@ export function BrojiloStranica(props: { r: Rezija }) {
                       {e.izvor === 'procjena' && <Oznaka vrsta="procjena">procjena</Oznaka>}
                       {e.izvor === 'rucna-procjena' && <Oznaka vrsta="procjena">ručna procjena</Oznaka>}
                     </td>
-                    {r.vrsta === 'struja' ? (
+                    {dvotarifno(r) ? (
                       <>
                         <td className="br">{e.izvor !== 'nema' ? broj(e.vt) : ''}</td>
                         <td className="br">{e.izvor !== 'nema' ? broj(e.nt) : ''}</td>
@@ -430,7 +432,7 @@ export function BrojiloStranica(props: { r: Rezija }) {
                     ) : (
                       <td className="br">
                         {e.doSada !== undefined && e.doSada !== e.kolicina && <span className="muted mali">{e.doSada} / </span>}
-                        {e.izvor !== 'nema' ? broj(e.kolicina, r.vrsta === 'voda' && e.kolicina % 1 ? 1 : 0) : ''}
+                        {e.izvor !== 'nema' ? (r.vrsta === 'struja' ? broj(e.vt + e.nt) : broj(e.kolicina, r.vrsta === 'voda' && e.kolicina % 1 ? 1 : 0)) : ''}
                       </td>
                     )}
                     <td className="br">{e.racun !== undefined ? eur(e.racun) : ''}</td>

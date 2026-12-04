@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { obavijesti, poredaneRezije, premjestiReziju, premjestiGrupu, sakrijObavijest, filtrirajMjesec, planiraniOdvozi, podsjetnici, sljedeciOdvoz, obracunaj, planOtplate, poPlatiteljima, pregledMjeseca, serijaBrojila, sveSerije } from './calc';
+import { PREDLOSCI, cjenikIzPredloska, dvotarifno } from './predlosci';
 import type { Podaci, Rezija, StavkaCjenika } from './types';
 import { ZADANE_POSTAVKE } from './types';
 import { citajDatoteku, zapisiDatoteku } from './workbook';
@@ -302,4 +303,22 @@ describe('redoslijed režija', () => {
     expect(poredaneRezije(premjestiGrupu(lista, 'Stan', 'Režije')).map((r) => r.id)).toEqual(['b', 'a', 'c', 'd']);
   });
 
+});
+
+describe('predlošci cjenika', () => {
+  it('Plavi: sve po kWh, iznad praga +35 %', () => {
+    const p = PREDLOSCI.find((x) => x.id === 'struja-plavi')!;
+    const st = cjenikIzPredloska(p, 's', '2026-01', () => Math.random().toString(36));
+    // 200 kWh: (0.091324+0.037608+0.014716+0.013239)*200 + 1.983 + 0.982, stavke zaokružene, + 13 % PDV
+    const o = obracunaj(st, { vt: 200, nt: 0, kolicina: 0 });
+    const bez = 18.26 + 7.52 + 2.94 + 2.65 + 1.98 + 0.98;
+    expect(o.ukupno).toBeCloseTo(Math.round(bez * 1.13 * 100) / 100, 2);
+    expect(p.stavke[0].cijenaIznadPraga).toBe(0.123287);
+    expect(dvotarifno({ vrsta: 'struja', tarifniModel: 'plavi' })).toBe(false);
+    expect(dvotarifno({ vrsta: 'struja' })).toBe(true);
+  });
+  it('tarifni model se sprema u datoteku', () => {
+    const p: Podaci = { placanja: [], ocitanja: [], cjenici: [], vauceri: [], promjeneRata: [], rasporedi: [], postavke: ZADANE_POSTAVKE, ...{ rezije: [{ id: 's', naziv: 'Struja', vrsta: 'struja', grupa: 'Režije', aktivna: true, redoslijed: 1, tarifniModel: 'plavi' }] } };
+    expect(citajDatoteku(zapisiDatoteku(p)).rezije[0].tarifniModel).toBe('plavi');
+  });
 });

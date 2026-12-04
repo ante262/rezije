@@ -45,6 +45,8 @@ export interface Rezija {
   rokOcitanja?: string;
   /** kome se prijavljuje očitanje (npr. HEP, vodovod) */
   prijavaKome?: string;
+  /** struja: Bijeli (dvotarifni VT/NT, zadano) ili Plavi (jednotarifni) */
+  tarifniModel?: TarifniModel;
   /** adresa stranice za prijavu očitanja; prazno = zadano za vrstu (struja: HEP) */
   prijavaLink?: string;
   /** broj mjernog mjesta / brojila za prijavu (struja: OMM, voda: broj vodomjera) */
@@ -95,6 +97,8 @@ export interface Ocitanje {
 
 /** Raspored odvoza: od prvog odvoza svakih N tjedana (vrijedi do sljedećeg rasporeda). */
 /** trajna = vidi se dok se ne riješi ili sakrije (nakon roka crveno), do-roka = nestaje nakon dana roka, ne = bez obavijesti */
+export type TarifniModel = 'bijeli' | 'plavi';
+
 export type VrstaObavijesti = 'trajna' | 'do-roka' | 'ne';
 export const ZADANO_DANA_OBAVIJESTI = 2;
 
