@@ -31,7 +31,7 @@ export function RezijeStranica(props: { idi: (r: Ruta) => void }) {
   const grupe = [...new Set(lista.map((r) => r.grupa))];
   const prazne = prazneGrupe(podaci);
   const brojNeaktivnih = podaci.rezije.filter((r) => !r.aktivna && r.vrsta !== 'obrok' && r.vrsta !== 'kredit').length;
-  const spusteno = (id: string, naId: string, d: PodaciPovlacenja) =>
+  const spusteno = (id: string, naId: string, d: PodaciPovlacenja, ispod?: boolean) =>
     izmijeni((p) => {
       const postavke = { ...p.postavke, bojeGrupa: zamrzniBoje(p) };
       if (d.vrsta === 'grupa') return { ...p, postavke, rezije: premjestiGrupu(p.rezije, id.slice(2), naId.slice(2)) };
@@ -40,7 +40,7 @@ export function RezijeStranica(props: { idi: (r: Ruta) => void }) {
         const kraj = Math.max(0, ...p.rezije.map((x) => x.redoslijed)) + 1;
         return { ...p, postavke, rezije: p.rezije.map((x) => (x.id === id.slice(2) ? { ...x, grupa: naId.slice(2), redoslijed: kraj } : x)) };
       }
-      return { ...p, postavke, rezije: premjestiReziju(p.rezije, id.slice(2), naId.slice(2)) };
+      return { ...p, postavke, rezije: premjestiReziju(p.rezije, id.slice(2), naId.slice(2), ispod) };
     });
   const dodajGrupu = () => {
     const ime = novaGrupa?.trim();

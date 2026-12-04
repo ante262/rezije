@@ -58,7 +58,7 @@ interface Umetanje {
 const UmetanjeKontekst = createContext<Umetanje | null>(null);
 
 /** Okvir za povlačenje: na kraju javi što je spušteno na što. */
-export function Povlacenje(props: { children: ReactNode; spusteno: (id: string, naId: string, d: PodaciPovlacenja) => void; unutarGrupe?: boolean }) {
+export function Povlacenje(props: { children: ReactNode; spusteno: (id: string, naId: string, d: PodaciPovlacenja, ispod?: boolean) => void; unutarGrupe?: boolean }) {
   const [umetanje, setUmetanje] = useState<Umetanje | null>(null);
   // kopija povučenog elementa koja prati pokazivač (i preko drugih grupa)
   const [kopija, setKopija] = useState<{ html: string; sirina: number; redak: boolean } | null>(null);
@@ -72,19 +72,25 @@ export function Povlacenje(props: { children: ReactNode; spusteno: (id: string, 
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
-  const preko = (e: DragOverEvent) => {
+  // u drugoj grupi: iznad ili ispod ciljnog retka, prema tome je li povučeni redak u gornjoj ili donjoj polovici
+  const uDrugoj = (e: DragOverEvent): Umetanje | null => {
     const a = e.active.data.current as PodaciPovlacenja | undefined;
     const d = e.over?.data.current as PodaciPovlacenja | undefined;
-    if (!a || !d || !e.over || a.vrsta !== 'rezija' || d.grupa === a.grupa) return setUmetanje(null);
-    // kao premjestiReziju: odozgo se umeće ispod ciljne, odozdo iznad
-    const ispod = (e.active.rect.current.initial?.top ?? 0) < e.over.rect.top;
-    setUmetanje({ naId: String(e.over.id), ispod });
+    if (!a || !d || !e.over || a.vrsta !== 'rezija' || d.grupa === a.grupa) return null;
+    const r = e.active.rect.current.translated;
+    const sredina = r ? r.top + r.height / 2 : 0;
+    return { naId: String(e.over.id), ispod: sredina > e.over.rect.top + e.over.rect.height / 2 };
+  };
+  const preko = (e: DragOverEvent) => {
+    const u = uDrugoj(e);
+    setUmetanje((s) => (s?.naId === u?.naId && s?.ispod === u?.ispod ? s : u));
   };
   const kraj = (e: DragEndEvent) => {
+    const u = uDrugoj(e);
     setUmetanje(null);
     setKopija(null);
     const d = e.active.data.current as PodaciPovlacenja | undefined;
-    if (d && e.over && e.over.id !== e.active.id) props.spusteno(String(e.active.id), String(e.over.id), d);
+    if (d && e.over && e.over.id !== e.active.id) props.spusteno(String(e.active.id), String(e.over.id), d, u?.ispod);
   };
   return (
     <DndContext
@@ -93,6 +99,7 @@ export function Povlacenje(props: { children: ReactNode; spusteno: (id: string, 
       modifiers={props.unutarGrupe ? [uSvojojGrupi] : undefined}
       onDragStart={pocetak}
       onDragOver={preko}
+      onDragMove={preko}
       onDragEnd={kraj}
       onDragCancel={() => {
         setUmetanje(null);

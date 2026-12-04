@@ -843,14 +843,18 @@ const prenumeriraj = (rezije: Rezija[], red: Rezija[]): Rezija[] => {
   return rezije.map((x) => (x.redoslijed === n.get(x.id) ? x : { ...x, redoslijed: n.get(x.id)! }));
 };
 
-/** Premjesti režiju na mjesto druge režije; ako je ta u drugoj grupi, režija prelazi u nju. */
-export function premjestiReziju(rezije: Rezija[], id: string, naId: string): Rezija[] {
+/**
+ * Premjesti režiju na mjesto druge režije; ako je ta u drugoj grupi, režija prelazi u nju.
+ * Bez `ispod` zauzima mjesto ciljne (kao kod slaganja unutar grupe), inače ide iznad ili ispod nje.
+ */
+export function premjestiReziju(rezije: Rezija[], id: string, naId: string, ispod?: boolean): Rezija[] {
   const sve = poredaneRezije(rezije);
   const i = sve.findIndex((r) => r.id === id);
-  const k = sve.findIndex((r) => r.id === naId);
+  let k = sve.findIndex((r) => r.id === naId);
   if (i < 0 || k < 0 || i === k) return rezije;
   const grupa = sve[k].grupa;
   const [r] = sve.splice(i, 1);
+  if (ispod !== undefined) k = sve.findIndex((x) => x.id === naId) + (ispod ? 1 : 0);
   sve.splice(k, 0, r.grupa === grupa ? r : { ...r, grupa });
   return prenumeriraj(rezije.map((x) => (x.id === id ? { ...x, grupa } : x)), sve);
 }
