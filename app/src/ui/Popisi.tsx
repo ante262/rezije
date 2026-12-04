@@ -123,7 +123,7 @@ function GrupaKartica(props: { grupa: string; rezije: Rezija[]; idi: (r: Ruta) =
       return { ...d, postavke: { ...d.postavke, bojeGrupa } };
     });
   return (
-    <div ref={p.ref} style={p.stil} className={p.vuce ? 'vuce' : undefined}>
+    <div ref={p.ref} style={p.stil} className={`${p.vuce ? 'vuce' : ''}${p.umetni}`}>
       <Kartica
         naslov={
           <>
@@ -183,7 +183,7 @@ function GrupaKartica(props: { grupa: string; rezije: Rezija[]; idi: (r: Ruta) =
         {prazna ? (
           <p className="muted prazna-grupa">Prazna grupa</p>
         ) : (
-          <div className="popis">
+          <div className="popis" data-popis-grupe={g}>
             <SortableContext items={props.rezije.map((r) => `r:${r.id}`)} strategy={verticalListSortingStrategy}>
               {props.rezije.map((r) => (props.obroci ? <ObrokRed key={r.id} r={r} idi={props.idi} /> : <RezijaRed key={r.id} r={r} idi={props.idi} />))}
             </SortableContext>
@@ -203,7 +203,7 @@ function RezijaRed(props: { r: Rezija; idi: (r: Ruta) => void }) {
     .sort((a, b) => (a.datum < b.datum ? -1 : 1))
     .pop();
   return (
-    <div ref={p.ref} style={p.stil} className={`popis-red${p.vuce ? ' vuce' : ''}`}>
+    <div ref={p.ref} style={p.stil} className={`popis-red${p.vuce ? ' vuce' : ''}${p.umetni}`}>
       {p.rucka}
       <button className="popis-stavka" onClick={() => props.idi({ stranica: 'rezija', id: r.id })}>
         <span className="popis-naziv">
@@ -234,7 +234,7 @@ function ObrokRed(props: { r: Rezija; idi: (r: Ruta) => void; bezPovlacenja?: bo
   const s = stanjeOtplate(podaci, r, sada);
   const otv = otvorenPlan(r);
   return (
-    <div ref={props.bezPovlacenja ? undefined : p.ref} style={props.bezPovlacenja ? undefined : p.stil} className={`popis-red${p.vuce ? ' vuce' : ''}`}>
+    <div ref={props.bezPovlacenja ? undefined : p.ref} style={props.bezPovlacenja ? undefined : p.stil} className={`popis-red${p.vuce ? ' vuce' : ''}${p.umetni}`}>
       {!props.bezPovlacenja && p.rucka}
       <button className="popis-stavka obrok" onClick={() => props.idi({ stranica: 'rezija', id: r.id })}>
         <span className="popis-naziv">
@@ -310,18 +310,14 @@ export function ObrociStranica(props: { idi: (r: Ruta) => void }) {
           <span className="plocica-opis">{aktivni.length} aktivnih</span>
         </div>
         <div className="plocica">
-          <span className="plocica-naslov">Ukupno krediti</span>
-          <span className="plocica-broj">{eur(krediti.preostalo)}</span>
-          <span className="plocica-opis">
-            mjesečno {eur(krediti.mjesecno)} · {krediti.broj} aktivnih
-          </span>
+          <span className="plocica-naslov">Mjesečno krediti</span>
+          <span className="plocica-broj">{eur(krediti.mjesecno)}</span>
+          <span className="plocica-opis">ukupno {eur(krediti.preostalo)}</span>
         </div>
         <div className="plocica">
-          <span className="plocica-naslov">Ukupno obroci</span>
-          <span className="plocica-broj">{eur(obroci.preostalo)}</span>
-          <span className="plocica-opis">
-            mjesečno {eur(obroci.mjesecno)} · {obroci.broj} aktivnih
-          </span>
+          <span className="plocica-naslov">Mjesečno obroci</span>
+          <span className="plocica-broj">{eur(obroci.mjesecno)}</span>
+          <span className="plocica-opis">ukupno {eur(obroci.preostalo)}</span>
         </div>
       </div>
       {!aktivni.length && <p className="muted">Nema aktivnih otplata.</p>}

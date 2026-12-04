@@ -402,7 +402,7 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
 function RedPovlacenja(props: { id: string; grupa: string; className: string; onClick: () => void; rucka: (r: ReactNode) => ReactNode }) {
   const p = usePovlacenje(props.id, { vrsta: 'rezija', grupa: props.grupa });
   return (
-    <tr ref={p.ref} style={p.stil} className={`${props.className}${p.vuce ? ' vuce' : ''}`} onClick={props.onClick}>
+    <tr ref={p.ref} style={p.stil} className={`${props.className}${p.vuce ? ' vuce' : ''}${p.umetni}`} onClick={props.onClick}>
       {props.rucka(p.rucka)}
     </tr>
   );

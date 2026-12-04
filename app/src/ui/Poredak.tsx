@@ -1,5 +1,18 @@
-import type { CSSProperties, ReactNode } from 'react';
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core';
+import { createContext, useContext, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  closestCenter,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type Modifier,
+} from '@dnd-kit/core';
 import { sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
@@ -27,21 +40,76 @@ const istaVrsta =
     });
   };
 
+// režija se ne može izvući izvan popisa svoje grupe (obroci)
+const uSvojojGrupi: Modifier = ({ transform, active, activeNodeRect }) => {
+  const d = active?.data.current as PodaciPovlacenja | undefined;
+  if (!d || d.vrsta !== 'rezija' || !activeNodeRect) return transform;
+  const el = document.querySelector(`[data-popis-grupe="${window.CSS.escape(d.grupa)}"]`);
+  if (!el) return transform;
+  const r = el.getBoundingClientRect();
+  return { ...transform, y: Math.min(Math.max(transform.y, r.top - activeNodeRect.top), r.bottom - activeNodeRect.bottom) };
+};
+
+/** Gdje će se spustiti režija povučena u drugu grupu. */
+interface Umetanje {
+  naId: string;
+  ispod: boolean;
+}
+const UmetanjeKontekst = createContext<Umetanje | null>(null);
+
 /** Okvir za povlačenje: na kraju javi što je spušteno na što. */
 export function Povlacenje(props: { children: ReactNode; spusteno: (id: string, naId: string, d: PodaciPovlacenja) => void; unutarGrupe?: boolean }) {
+  const [umetanje, setUmetanje] = useState<Umetanje | null>(null);
+  // kopija povučenog elementa koja prati pokazivač (i preko drugih grupa)
+  const [kopija, setKopija] = useState<{ html: string; sirina: number; redak: boolean } | null>(null);
+  const pocetak = (e: DragStartEvent) => {
+    const el = document.querySelector(`[data-povlaci="${window.CSS.escape(String(e.active.id))}"]`);
+    if (el) setKopija({ html: el.outerHTML, sirina: el.getBoundingClientRect().width, redak: el.tagName === 'TR' });
+  };
   const senzori = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
+  const preko = (e: DragOverEvent) => {
+    const a = e.active.data.current as PodaciPovlacenja | undefined;
+    const d = e.over?.data.current as PodaciPovlacenja | undefined;
+    if (!a || !d || !e.over || a.vrsta !== 'rezija' || d.grupa === a.grupa) return setUmetanje(null);
+    // kao premjestiReziju: odozgo se umeće ispod ciljne, odozdo iznad
+    const ispod = (e.active.rect.current.initial?.top ?? 0) < e.over.rect.top;
+    setUmetanje({ naId: String(e.over.id), ispod });
+  };
   const kraj = (e: DragEndEvent) => {
+    setUmetanje(null);
+    setKopija(null);
     const d = e.active.data.current as PodaciPovlacenja | undefined;
     if (d && e.over && e.over.id !== e.active.id) props.spusteno(String(e.active.id), String(e.over.id), d);
   };
   return (
-    <DndContext sensors={senzori} collisionDetection={istaVrsta(!!props.unutarGrupe)} onDragEnd={kraj}>
-      {props.children}
+    <DndContext
+      sensors={senzori}
+      collisionDetection={istaVrsta(!!props.unutarGrupe)}
+      modifiers={props.unutarGrupe ? [uSvojojGrupi] : undefined}
+      onDragStart={pocetak}
+      onDragOver={preko}
+      onDragEnd={kraj}
+      onDragCancel={() => {
+        setUmetanje(null);
+        setKopija(null);
+      }}
+    >
+      <UmetanjeKontekst.Provider value={umetanje}>{props.children}</UmetanjeKontekst.Provider>
+      <DragOverlay dropAnimation={null}>
+        {kopija &&
+          (kopija.redak ? (
+            <table className="tablica povlaci-kopija" style={{ width: kopija.sirina }}>
+              <tbody dangerouslySetInnerHTML={{ __html: kopija.html }} />
+            </table>
+          ) : (
+            <div className="povlaci-kopija" style={{ width: kopija.sirina }} dangerouslySetInnerHTML={{ __html: kopija.html }} />
+          ))}
+      </DragOverlay>
     </DndContext>
   );
 }
@@ -49,11 +117,11 @@ export function Povlacenje(props: { children: ReactNode; spusteno: (id: string, 
 /** Element koji se povlači za ručku. */
 export function usePovlacenje(id: string, podaci: PodaciPovlacenja) {
   const s = useSortable({ id, data: podaci });
+  const u = useContext(UmetanjeKontekst);
   const stil: CSSProperties = {
     transform: CSS.Translate.toString(s.transform && { ...s.transform, x: 0 }),
     transition: s.transition,
     position: 'relative',
-    zIndex: s.isDragging ? 5 : undefined,
   };
   const rucka = (
     <span
@@ -68,5 +136,11 @@ export function usePovlacenje(id: string, podaci: PodaciPovlacenja) {
       ⠿
     </span>
   );
-  return { ref: s.setNodeRef, stil, rucka, vuce: s.isDragging };
+  /** klasa koja označi mjesto umetanja: crta iznad/ispod retka ili istaknuta prazna grupa */
+  const umetni = u?.naId === id ? (podaci.vrsta === 'grupa' ? ' umetni-u' : u.ispod ? ' umetni-ispod' : ' umetni-iznad') : '';
+  const ref = (el: HTMLElement | null) => {
+    s.setNodeRef(el);
+    el?.setAttribute('data-povlaci', id);
+  };
+  return { ref, stil, rucka, vuce: s.isDragging, umetni };
 }
