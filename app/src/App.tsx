@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { bojaGrupe } from './ui/common';
 import { poredaneRezije } from './domain/calc';
 import { odjava, prijavljeniRacun } from './storage/onedrive';
@@ -64,6 +64,21 @@ function Profil() {
   const { izvor, pricekajSpremanje } = useStanje();
   const [racun, setRacun] = useState<string | null>(null);
   const [otvoren, setOtvoren] = useState(false);
+  const okvir = useRef<HTMLDivElement>(null);
+  // zatvori izbornik klikom izvan njega ili tipkom Esc
+  useEffect(() => {
+    if (!otvoren) return;
+    const klik = (e: PointerEvent) => {
+      if (!okvir.current?.contains(e.target as Node)) setOtvoren(false);
+    };
+    const tipka = (e: KeyboardEvent) => e.key === 'Escape' && setOtvoren(false);
+    document.addEventListener('pointerdown', klik);
+    document.addEventListener('keydown', tipka);
+    return () => {
+      document.removeEventListener('pointerdown', klik);
+      document.removeEventListener('keydown', tipka);
+    };
+  }, [otvoren]);
   useEffect(() => {
     if (izvor.vrsta === 'onedrive') prijavljeniRacun().then((a) => setRacun(a?.username ?? null));
   }, [izvor]);
@@ -74,7 +89,7 @@ function Profil() {
     window.location.reload();
   };
   return (
-    <div className="profil">
+    <div className="profil" ref={okvir}>
       <button className="profil-gumb" onClick={() => setOtvoren(!otvoren)} aria-expanded={otvoren} title={racun}>
         <span className="avatar" aria-hidden>{racun[0].toUpperCase()}</span>
         <span className="profil-mail">{racun}</span>
@@ -110,6 +125,20 @@ function Ljuska() {
     obroci: aktivne.filter(jeObrok),
   };
 
+  // podizbornici su zadano zatvoreni; pamti se po uređaju
+  const [otvoreni, setOtvoreni] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('rezije.izbornik') ?? '[]');
+    } catch {
+      return [];
+    }
+  });
+  const prebaci = (k: string) => {
+    const n = otvoreni.includes(k) ? otvoreni.filter((x) => x !== k) : [...otvoreni, k];
+    setOtvoreni(n);
+    localStorage.setItem('rezije.izbornik', JSON.stringify(n));
+  };
+
   return (
     <div className="ljuska">
       <nav className="bocna">
@@ -117,11 +146,23 @@ function Ljuska() {
         <div className="nav-popis">
           {NAV.map((n) => (
             <Fragment key={n.naziv}>
-              <a href={uHash(n.ruta)} className={aktivno(n.ruta) && ruta.stranica !== 'rezija' ? 'aktivno' : aktivno(n.ruta) ? 'roditelj' : ''}>
-                <span aria-hidden className="nav-ikona">{n.ikona}</span>
-                {n.naziv}
-              </a>
-              {(podstavke[n.ruta.stranica]?.length ?? 0) > 0 && (
+              <div className="nav-red">
+                <a href={uHash(n.ruta)} className={aktivno(n.ruta) && ruta.stranica !== 'rezija' ? 'aktivno' : aktivno(n.ruta) ? 'roditelj' : ''}>
+                  <span aria-hidden className="nav-ikona">{n.ikona}</span>
+                  {n.naziv}
+                </a>
+                {(podstavke[n.ruta.stranica]?.length ?? 0) > 0 && (
+                  <button
+                    className={`nav-otvori${otvoreni.includes(n.ruta.stranica) ? ' otvoreno' : ''}`}
+                    aria-expanded={otvoreni.includes(n.ruta.stranica)}
+                    aria-label={`${otvoreni.includes(n.ruta.stranica) ? 'Zatvori' : 'Otvori'} popis: ${n.naziv}`}
+                    onClick={() => prebaci(n.ruta.stranica)}
+                  >
+                    ›
+                  </button>
+                )}
+              </div>
+              {otvoreni.includes(n.ruta.stranica) && (podstavke[n.ruta.stranica]?.length ?? 0) > 0 && (
                 <div className="nav-pod">
                   {podstavke[n.ruta.stranica]!.map((r) => (
                     <a

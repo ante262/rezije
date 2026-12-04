@@ -764,7 +764,8 @@ export function pregledMjeseca(p: Podaci, M: string, sada: string, serije: Map<s
     const o = ocekivano(p, r, M, sada, serije);
     if (o && o.iznos >= 0) stavke.push({ rezija: r, status: 'ocekivano', iznos: o.iznos, naknada: zadnjaNaknada(p, r), placanja: [], napomena: o.napomena });
   }
-  stavke.sort((a, b) => a.rezija.redoslijed - b.rezija.redoslijed);
+  const poredak = new Map(poredaneRezije(p.rezije).map((r, k) => [r.id, k]));
+  stavke.sort((a, b) => (poredak.get(a.rezija.id) ?? 0) - (poredak.get(b.rezija.id) ?? 0));
   return zbrojStavki(stavke, M);
 }
 
@@ -837,16 +838,30 @@ export function poredaneRezije<T extends { grupa: string; redoslijed: number }>(
   return s.sort((a, b) => g.indexOf(a.grupa) - g.indexOf(b.grupa) || a.redoslijed - b.redoslijed);
 }
 
-/** Pomakne režiju gore/dolje unutar grupe (preko sljedeće vidljive), redoslijed se prenumerira. */
-export function pomakniReziju(rezije: Rezija[], id: string, smjer: -1 | 1, vidljiva: (r: Rezija) => boolean = () => true): Rezija[] {
+const prenumeriraj = (rezije: Rezija[], red: Rezija[]): Rezija[] => {
+  const n = new Map(red.map((x, k) => [x.id, k + 1]));
+  return rezije.map((x) => (x.redoslijed === n.get(x.id) ? x : { ...x, redoslijed: n.get(x.id)! }));
+};
+
+/** Premjesti režiju na mjesto druge režije iz iste grupe; redoslijed se prenumerira. */
+export function premjestiReziju(rezije: Rezija[], id: string, naId: string): Rezija[] {
   const sve = poredaneRezije(rezije);
   const i = sve.findIndex((r) => r.id === id);
-  if (i < 0) return rezije;
-  let k = i + smjer;
-  while (k >= 0 && k < sve.length && !vidljiva(sve[k])) k += smjer;
-  if (k < 0 || k >= sve.length || sve[k].grupa !== sve[i].grupa) return rezije;
+  const k = sve.findIndex((r) => r.id === naId);
+  if (i < 0 || k < 0 || i === k || sve[i].grupa !== sve[k].grupa) return rezije;
   const [r] = sve.splice(i, 1);
   sve.splice(k, 0, r);
-  const red = new Map(sve.map((x, n) => [x.id, n + 1]));
-  return rezije.map((x) => ({ ...x, redoslijed: red.get(x.id)! }));
+  return prenumeriraj(rezije, sve);
+}
+
+/** Premjesti grupu na mjesto druge grupe; režije unutar grupe zadržavaju redoslijed. */
+export function premjestiGrupu(rezije: Rezija[], grupa: string, naGrupu: string): Rezija[] {
+  const sve = poredaneRezije(rezije);
+  const g = [...new Set(sve.map((r) => r.grupa))];
+  const i = g.indexOf(grupa);
+  const k = g.indexOf(naGrupu);
+  if (i < 0 || k < 0 || i === k) return rezije;
+  g.splice(i, 1);
+  g.splice(k, 0, grupa);
+  return prenumeriraj(rezije, g.flatMap((x) => sve.filter((r) => r.grupa === x)));
 }
