@@ -1228,33 +1228,19 @@ nav a.roditelj {
   }
 }
 
-.nav-red {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.nav-red > a {
+.nav-naziv {
   flex: 1;
   min-width: 0;
 }
-.nav-otvori {
-  border: none;
-  background: none;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border-radius: 6px;
+.nav-strelica {
   color: var(--muted);
   font-size: 1.1rem;
   line-height: 1;
+  width: 16px;
+  text-align: center;
   transition: transform 0.15s;
-  flex: none;
 }
-.nav-otvori:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-.nav-otvori.otvoreno {
+.nav-strelica.otvoreno {
   transform: rotate(90deg);
 }
 .rucka {
@@ -1302,4 +1288,94 @@ nav a.roditelj {
 }
 td.s-ruckom .rucka {
   margin-left: -6px;
+}
+
+.boja-grupe {
+  position: relative;
+  display: inline-flex;
+}
+.tocka-gumb {
+  border: none;
+  background: none;
+  padding: 6px;
+  margin: -6px 2px -6px -6px;
+  border-radius: 50%;
+  display: inline-flex;
+  cursor: pointer;
+}
+.tocka-gumb:hover {
+  background: var(--hover);
+}
+.tocka-gumb .tocka {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+.izbor-boja {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -6px;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(3, 28px);
+  gap: 8px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+.izbor-boja button,
+.vlastita-boja {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+  cursor: pointer;
+}
+.izbor-boja button.odabrana {
+  box-shadow: 0 0 0 2px var(--text);
+}
+.vlastita-boja {
+  position: relative;
+  overflow: hidden;
+  background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+}
+.vlastita-boja input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  border: none;
+  padding: 0;
+}
+.naziv-grupe {
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  margin-left: -4px;
+  font: inherit;
+  color: inherit;
+  border-radius: 4px;
+  cursor: text;
+}
+.naziv-grupe:hover {
+  background: var(--hover);
+}
+.naziv-grupe-unos {
+  font: inherit;
+  padding: 2px 6px;
+  width: 200px;
+  max-width: 60vw;
+}
+.prazna-grupa {
+  margin: 4px 0 0;
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  text-align: center;
 }

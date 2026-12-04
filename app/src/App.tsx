@@ -146,22 +146,20 @@ function Ljuska() {
         <div className="nav-popis">
           {NAV.map((n) => (
             <Fragment key={n.naziv}>
-              <div className="nav-red">
-                <a href={uHash(n.ruta)} className={aktivno(n.ruta) && ruta.stranica !== 'rezija' ? 'aktivno' : aktivno(n.ruta) ? 'roditelj' : ''}>
-                  <span aria-hidden className="nav-ikona">{n.ikona}</span>
-                  {n.naziv}
-                </a>
+              <a
+                href={uHash(n.ruta)}
+                className={aktivno(n.ruta) && ruta.stranica !== 'rezija' ? 'aktivno' : aktivno(n.ruta) ? 'roditelj' : ''}
+                aria-expanded={(podstavke[n.ruta.stranica]?.length ?? 0) > 0 ? otvoreni.includes(n.ruta.stranica) : undefined}
+                onClick={() => (podstavke[n.ruta.stranica]?.length ?? 0) > 0 && prebaci(n.ruta.stranica)}
+              >
+                <span aria-hidden className="nav-ikona">{n.ikona}</span>
+                <span className="nav-naziv">{n.naziv}</span>
                 {(podstavke[n.ruta.stranica]?.length ?? 0) > 0 && (
-                  <button
-                    className={`nav-otvori${otvoreni.includes(n.ruta.stranica) ? ' otvoreno' : ''}`}
-                    aria-expanded={otvoreni.includes(n.ruta.stranica)}
-                    aria-label={`${otvoreni.includes(n.ruta.stranica) ? 'Zatvori' : 'Otvori'} popis: ${n.naziv}`}
-                    onClick={() => prebaci(n.ruta.stranica)}
-                  >
+                  <span aria-hidden className={`nav-strelica${otvoreni.includes(n.ruta.stranica) ? ' otvoreno' : ''}`}>
                     ›
-                  </button>
+                  </span>
                 )}
-              </div>
+              </a>
               {otvoreni.includes(n.ruta.stranica) && (podstavke[n.ruta.stranica]?.length ?? 0) > 0 && (
                 <div className="nav-pod">
                   {podstavke[n.ruta.stranica]!.map((r) => (

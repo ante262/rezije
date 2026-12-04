@@ -3,7 +3,7 @@ import { HEP_PRIJAVA, poredaneRezije, imaPlatitelje, ispravanOmm, nazivBrojaMjes
 import { brojMjeseca, danas, dodajMjesece, eur, godina, mjesec, nazivMjeseca, prikazDatuma, round2 } from '../domain/dates';
 import { VRSTE, ZADANO_DANA_OBAVIJESTI, type VrstaObavijesti, type PromjenaRate, type Rezija, type Vaucer, type Vrsta } from '../domain/types';
 import { noviId, useStanje } from '../state';
-import { BrojUnos, Kartica, Modal, Oznaka, PlatiteljOdabir, Polje } from './common';
+import { BrojUnos, Kartica, Modal, Oznaka, PlatiteljOdabir, Polje, prazneGrupe } from './common';
 import { BrojiloStranica } from './Brojilo';
 import { Podsjetnici } from './Podsjetnici';
 import { CjenikKartica } from './Cjenik';
@@ -27,7 +27,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
   );
   const [krajPo, setKrajPo] = useState<'broj' | 'datum'>(props.pocetno?.zadnjaRata && !props.pocetno?.brojRata ? 'datum' : 'broj');
   const plan = r.vrsta === 'obrok' || r.vrsta === 'kredit';
-  const grupe = [...new Set(poredaneRezije(podaci.rezije).map((x) => x.grupa))];
+  const grupe = [...new Set([...poredaneRezije(podaci.rezije).map((x) => x.grupa), ...prazneGrupe(podaci)])];
   const [novaGrupa, setNovaGrupa] = useState(false);
   // obrok: unos iznosa rate ili ukupnog iznosa (rata = ukupno / broj rata)
   const [unosPo, setUnosPo] = useState<'rata' | 'ukupno'>('rata');

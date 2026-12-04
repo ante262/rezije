@@ -7,6 +7,8 @@ import { CSS } from '@dnd-kit/utilities';
 export interface PodaciPovlacenja {
   vrsta: 'grupa' | 'rezija';
   grupa: string;
+  /** prazna grupa: na nju se može spustiti režija */
+  prazna?: boolean;
 }
 
 // spušta se samo na element iste vrste (režija u istoj grupi, grupa na grupu)
@@ -16,7 +18,7 @@ const istaVrsta: CollisionDetection = (args) => {
     ...args,
     droppableContainers: args.droppableContainers.filter((c) => {
       const d = c.data.current as PodaciPovlacenja | undefined;
-      return a && d && d.vrsta === a.vrsta && (a.vrsta === 'grupa' || d.grupa === a.grupa);
+      return a && d && (d.vrsta === a.vrsta || (a.vrsta === 'rezija' && d.prazna));
     }),
   });
 };

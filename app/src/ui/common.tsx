@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { dodajMjesece, nazivMjeseca } from '../domain/dates';
 import type { Podaci } from '../domain/types';
 import { useStanje } from '../state';
@@ -14,7 +14,9 @@ export function Modal(props: { naslov: string; zatvori: () => void; children: Re
       <div className={`modal ${props.sirok ? 'modal-sirok' : ''}`} role="dialog" aria-label={props.naslov}>
         <header>
           <h2>{props.naslov}</h2>
-          <button className="ikona" onClick={props.zatvori} aria-label="Zatvori">✕</button>
+          <button className="ikona" onClick={props.zatvori} aria-label="Zatvori">
+            ✕
+          </button>
         </header>
         <div className="modal-tijelo">{props.children}</div>
       </div>
@@ -94,9 +96,23 @@ export function BrojUnos(props: {
 export function MjesecBirac(props: { mjesec: string; promjena: (m: string) => void; min?: string; max?: string }) {
   return (
     <div className="mjesec-birac">
-      <button className="ikona" disabled={!!props.min && props.mjesec <= props.min} onClick={() => props.promjena(dodajMjesece(props.mjesec, -1))} aria-label="Prethodni mjesec">‹</button>
+      <button
+        className="ikona"
+        disabled={!!props.min && props.mjesec <= props.min}
+        onClick={() => props.promjena(dodajMjesece(props.mjesec, -1))}
+        aria-label="Prethodni mjesec"
+      >
+        ‹
+      </button>
       <span>{nazivMjeseca(props.mjesec)}</span>
-      <button className="ikona" disabled={!!props.max && props.mjesec >= props.max} onClick={() => props.promjena(dodajMjesece(props.mjesec, 1))} aria-label="Sljedeći mjesec">›</button>
+      <button
+        className="ikona"
+        disabled={!!props.max && props.mjesec >= props.max}
+        onClick={() => props.promjena(dodajMjesece(props.mjesec, 1))}
+        aria-label="Sljedeći mjesec"
+      >
+        ›
+      </button>
     </div>
   );
 }
@@ -109,6 +125,29 @@ export function Oznaka(props: { vrsta: 'placeno' | 'ocekivano' | 'automatski' | 
       {props.children}
     </span>
   );
+}
+
+/** Zatvori skočni izbornik klikom izvan njega ili tipkom Esc. */
+export function useKlikIzvan(ref: RefObject<HTMLElement | null>, otvoreno: boolean, zatvori: () => void) {
+  useEffect(() => {
+    if (!otvoreno) return;
+    const klik = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) zatvori();
+    };
+    const tipka = (e: KeyboardEvent) => e.key === 'Escape' && zatvori();
+    document.addEventListener('pointerdown', klik);
+    document.addEventListener('keydown', tipka);
+    return () => {
+      document.removeEventListener('pointerdown', klik);
+      document.removeEventListener('keydown', tipka);
+    };
+  }, [ref, otvoreno, zatvori]);
+}
+
+/** Grupe bez ijedne režije (dodane gumbom "Nova grupa"); pamte se uz boje grupa. */
+export function prazneGrupe(p: Podaci): string[] {
+  const koristene = new Set(p.rezije.map((r) => r.grupa));
+  return Object.keys(p.postavke.bojeGrupa).filter((g) => !koristene.has(g));
 }
 
 // ---------------------------------------------------------------- boje grupa
@@ -125,9 +164,24 @@ export function grupe(p: Podaci): string[] {
   return out;
 }
 
-export function bojaGrupe(p: Podaci, g: string): string {
+/** Ključevi palete koji se mogu odabrati za grupu. */
+export const PALETA = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'];
+export const cssBoje = (b: string) => (/^s\d$/.test(b) ? `var(--${b})` : b);
+
+const zadanaBoja = (p: Podaci, g: string) => {
   const i = grupe(p).indexOf(g);
-  return BOJE[i >= 0 && i < BOJE.length ? i : BOJE.length - 1];
+  return PALETA[i >= 0 && i < PALETA.length ? i : PALETA.length - 1];
+};
+
+export function bojaGrupe(p: Podaci, g: string): string {
+  return cssBoje(p.postavke.bojeGrupa[g] ?? zadanaBoja(p, g));
+}
+
+/** Upiše boje svih grupa, da se ne mijenjaju kad se grupe premjeste. */
+export function zamrzniBoje(p: Podaci): Record<string, string> {
+  const out: Record<string, string> = { ...p.postavke.bojeGrupa };
+  for (const g of new Set(p.rezije.map((r) => r.grupa))) out[g] = p.postavke.bojeGrupa[g] ?? zadanaBoja(p, g);
+  return out;
 }
 
 /** Odabir platitelja za preglede (prikazuje se samo ako su platitelji upisani u postavkama). */
@@ -156,7 +210,9 @@ export function PlatiteljOdabir(props: { vrijednost?: string; promjena: (v: stri
     <select value={v} onChange={(e) => props.promjena(e.target.value || undefined)}>
       <option value="">{zadani} (zadano)</option>
       {ostali.map((x) => (
-        <option key={x} value={x}>{x}</option>
+        <option key={x} value={x}>
+          {x}
+        </option>
       ))}
       {v && !ostali.includes(v) && <option value={v}>{v}</option>}
     </select>
@@ -166,9 +222,7 @@ export function PlatiteljOdabir(props: { vrijednost?: string; promjena: (v: stri
 const KLJUC_HEP_FIREFOX = 'rezije.hepFirefox';
 /** Na Androidu: otvaraj HEP u Firefoxu (postavka po uređaju). */
 export const hepUFirefoxu = () => localStorage.getItem(KLJUC_HEP_FIREFOX) === '1';
-export const postaviHepUFirefoxu = (da: boolean) =>
-  da ? localStorage.setItem(KLJUC_HEP_FIREFOX, '1') : localStorage.removeItem(KLJUC_HEP_FIREFOX);
+export const postaviHepUFirefoxu = (da: boolean) => (da ? localStorage.setItem(KLJUC_HEP_FIREFOX, '1') : localStorage.removeItem(KLJUC_HEP_FIREFOX));
 export const jeAndroid = () => /Android/i.test(navigator.userAgent);
 /** target za link: intent:// mora ići u istom prozoru da ga Android preda aplikaciji. */
-export const vanjskiLink = (href: string) =>
-  href.startsWith('intent:') ? { href } : { href, target: '_blank', rel: 'noopener noreferrer' };
+export const vanjskiLink = (href: string) => (href.startsWith('intent:') ? { href } : { href, target: '_blank', rel: 'noopener noreferrer' });
