@@ -125,26 +125,19 @@ function Ljuska() {
     obroci: aktivne.filter(jeObrok),
   };
 
-  // podizbornici su zadano zatvoreni; pamti se po uređaju
-  const [otvoreni, setOtvoreni] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('rezije.izbornik') ?? '[]');
-    } catch {
-      return [];
-    }
-  });
-  const spremiOtvorene = (n: string[]) => {
-    setOtvoreni(n);
-    localStorage.setItem('rezije.izbornik', JSON.stringify(n));
-  };
-  // na stranici pojedine režije njen odjeljak je uvijek otvoren
+  // otvoren je najviše jedan podizbornik; na stranici pojedine režije uvijek njen odjeljak,
+  // na stranicama bez podizbornika (Pregled, Plaćanja, Postavke) nijedan
   const roditelj = ruta.stranica === 'rezija' ? (podaci.rezije.some((r) => r.id === ruta.id && jeObrok(r)) ? 'obroci' : 'rezije') : null;
-  const otvoren = (k: string) => roditelj === k || otvoreni.includes(k);
-  // klik na odjeljak: na njegovoj stranici otvara/zatvara popis, inače vodi na stranicu i popis ostaje otvoren
-  const prebaci = (k: string) => {
-    if (ruta.stranica === k) spremiOtvorene(otvoreni.includes(k) ? otvoreni.filter((x) => x !== k) : [...otvoreni, k]);
-    else if (!otvoreni.includes(k)) spremiOtvorene([...otvoreni, k]);
-  };
+  const [odjeljak, setOdjeljak] = useState<string | null>(roditelj);
+  const [zaRutu, setZaRutu] = useState(ruta);
+  if (zaRutu !== ruta) {
+    setZaRutu(ruta);
+    if (roditelj) setOdjeljak(roditelj);
+    else if (ruta.stranica !== 'rezije' && ruta.stranica !== 'obroci') setOdjeljak(null);
+  }
+  const otvoren = (k: string) => (roditelj ?? odjeljak) === k;
+  // klik na odjeljak: na njegovoj stranici otvara/zatvara popis, inače vodi na stranicu s otvorenim popisom
+  const prebaci = (k: string) => setOdjeljak(ruta.stranica === k && odjeljak === k ? null : k);
 
   return (
     <div className="ljuska">
