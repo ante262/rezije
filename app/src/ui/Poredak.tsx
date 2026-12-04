@@ -12,19 +12,23 @@ export interface PodaciPovlacenja {
 }
 
 // spušta se samo na element iste vrste (režija u istoj grupi, grupa na grupu)
-const istaVrsta: CollisionDetection = (args) => {
-  const a = args.active.data.current as PodaciPovlacenja | undefined;
-  return closestCenter({
-    ...args,
-    droppableContainers: args.droppableContainers.filter((c) => {
-      const d = c.data.current as PodaciPovlacenja | undefined;
-      return a && d && (d.vrsta === a.vrsta || (a.vrsta === 'rezija' && d.prazna));
-    }),
-  });
-};
+const istaVrsta =
+  (unutarGrupe: boolean): CollisionDetection =>
+  (args) => {
+    const a = args.active.data.current as PodaciPovlacenja | undefined;
+    return closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter((c) => {
+        const d = c.data.current as PodaciPovlacenja | undefined;
+        if (!a || !d) return false;
+        if (unutarGrupe && a.vrsta === 'rezija') return d.vrsta === 'rezija' && d.grupa === a.grupa;
+        return d.vrsta === a.vrsta || (a.vrsta === 'rezija' && !!d.prazna);
+      }),
+    });
+  };
 
 /** Okvir za povlačenje: na kraju javi što je spušteno na što. */
-export function Povlacenje(props: { children: ReactNode; spusteno: (id: string, naId: string, d: PodaciPovlacenja) => void }) {
+export function Povlacenje(props: { children: ReactNode; spusteno: (id: string, naId: string, d: PodaciPovlacenja) => void; unutarGrupe?: boolean }) {
   const senzori = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, {
@@ -36,7 +40,7 @@ export function Povlacenje(props: { children: ReactNode; spusteno: (id: string, 
     if (d && e.over && e.over.id !== e.active.id) props.spusteno(String(e.active.id), String(e.over.id), d);
   };
   return (
-    <DndContext sensors={senzori} collisionDetection={istaVrsta} onDragEnd={kraj}>
+    <DndContext sensors={senzori} collisionDetection={istaVrsta(!!props.unutarGrupe)} onDragEnd={kraj}>
       {props.children}
     </DndContext>
   );

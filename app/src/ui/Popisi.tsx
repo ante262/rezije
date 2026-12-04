@@ -100,7 +100,7 @@ export function RezijeStranica(props: { idi: (r: Ruta) => void }) {
   );
 }
 
-function GrupaKartica(props: { grupa: string; rezije: Rezija[]; idi: (r: Ruta) => void }) {
+function GrupaKartica(props: { grupa: string; rezije: Rezija[]; idi: (r: Ruta) => void; obroci?: boolean }) {
   const { podaci, izmijeni } = useStanje();
   const g = props.grupa;
   const prazna = props.rezije.length === 0;
@@ -185,9 +185,7 @@ function GrupaKartica(props: { grupa: string; rezije: Rezija[]; idi: (r: Ruta) =
         ) : (
           <div className="popis">
             <SortableContext items={props.rezije.map((r) => `r:${r.id}`)} strategy={verticalListSortingStrategy}>
-              {props.rezije.map((r) => (
-                <RezijaRed key={r.id} r={r} idi={props.idi} />
-              ))}
+              {props.rezije.map((r) => (props.obroci ? <ObrokRed key={r.id} r={r} idi={props.idi} /> : <RezijaRed key={r.id} r={r} idi={props.idi} />))}
             </SortableContext>
           </div>
         )}
@@ -227,22 +225,18 @@ function RezijaRed(props: { r: Rezija; idi: (r: Ruta) => void }) {
   );
 }
 
-export function ObrociStranica(props: { idi: (r: Ruta) => void }) {
-  const { podaci, sada } = useStanje();
-  const [nova, setNova] = useState<Vrsta | null>(null);
-  const lista = podaci.rezije.filter((r) => r.vrsta === 'obrok' || r.vrsta === 'kredit');
-  const aktivni = lista.filter((r) => r.aktivna && (otvorenPlan(r) || (stanjeOtplate(podaci, r, sada).zavrsava ?? '') >= sada));
-  const zavrseni = lista
-    .filter((r) => !aktivni.includes(r))
-    .sort((a, b) => ((stanjeOtplate(podaci, a, sada).zavrsava ?? '') < (stanjeOtplate(podaci, b, sada).zavrsava ?? '') ? 1 : -1));
-  const mjesecno = aktivni.reduce((a, r) => a + rataZa(podaci.promjeneRata, r, sada).iznos, 0);
-  const [pokaziZavrsene, setPokaziZavrsene] = useState(false);
+const jeObrok = (r: Rezija) => r.vrsta === 'obrok' || r.vrsta === 'kredit';
 
-  const red = (r: (typeof lista)[number]) => {
-    const s = stanjeOtplate(podaci, r, sada);
-    const otv = otvorenPlan(r);
-    return (
-      <button key={r.id} className="popis-stavka obrok" onClick={() => props.idi({ stranica: 'rezija', id: r.id })}>
+function ObrokRed(props: { r: Rezija; idi: (r: Ruta) => void; bezPovlacenja?: boolean }) {
+  const { podaci, sada } = useStanje();
+  const { r } = props;
+  const p = usePovlacenje(`r:${r.id}`, { vrsta: 'rezija', grupa: r.grupa });
+  const s = stanjeOtplate(podaci, r, sada);
+  const otv = otvorenPlan(r);
+  return (
+    <div ref={props.bezPovlacenja ? undefined : p.ref} style={props.bezPovlacenja ? undefined : p.stil} className={`popis-red${p.vuce ? ' vuce' : ''}`}>
+      {!props.bezPovlacenja && p.rucka}
+      <button className="popis-stavka obrok" onClick={() => props.idi({ stranica: 'rezija', id: r.id })}>
         <span className="popis-naziv">
           {r.naziv} <span className="muted mali">{r.vrsta === 'kredit' ? 'kredit' : 'obroci'}</span>
         </span>
@@ -252,11 +246,7 @@ export function ObrociStranica(props: { idi: (r: Ruta) => void }) {
           ) : (
             <>
               <span className="traka mala" aria-hidden>
-                <span
-                  style={{
-                    width: `${(s.placenoRata / Math.max(1, s.plan.length)) * 100}%`,
-                  }}
-                />
+                <span style={{ width: `${(s.placenoRata / Math.max(1, s.plan.length)) * 100}%` }} />
               </span>
               <span className="muted mali">
                 {s.placenoRata}/{s.plan.length} · do {s.zavrsava ? nazivMjeseca(s.zavrsava) : ''}
@@ -269,8 +259,38 @@ export function ObrociStranica(props: { idi: (r: Ruta) => void }) {
           {!otv && s.preostaloIznos > 0 && <span className="muted mali"> · još {eur(s.preostaloIznos)}</span>}
         </span>
       </button>
-    );
+    </div>
+  );
+}
+
+export function ObrociStranica(props: { idi: (r: Ruta) => void }) {
+  const { podaci, izmijeni, sada } = useStanje();
+  const [nova, setNova] = useState<Vrsta | null>(null);
+  const [pokaziZavrsene, setPokaziZavrsene] = useState(false);
+  const lista = poredaneRezije(podaci.rezije.filter(jeObrok));
+  const aktivni = lista.filter((r) => r.aktivna && (otvorenPlan(r) || (stanjeOtplate(podaci, r, sada).zavrsava ?? '') >= sada));
+  const zavrseni = lista
+    .filter((r) => !aktivni.includes(r))
+    .sort((a, b) => ((stanjeOtplate(podaci, a, sada).zavrsava ?? '') < (stanjeOtplate(podaci, b, sada).zavrsava ?? '') ? 1 : -1));
+  const grupe = [...new Set(aktivni.map((r) => r.grupa))];
+  const rata = (r: Rezija) => rataZa(podaci.promjeneRata, r, sada).iznos;
+  const mjesecno = aktivni.reduce((a, r) => a + rata(r), 0);
+  const zbroj = (v: 'kredit' | 'obrok') => {
+    const rs = aktivni.filter((r) => r.vrsta === v);
+    return {
+      broj: rs.length,
+      mjesecno: rs.reduce((a, r) => a + rata(r), 0),
+      preostalo: rs.reduce((a, r) => a + (otvorenPlan(r) ? 0 : stanjeOtplate(podaci, r, sada).preostaloIznos), 0),
+    };
   };
+  const krediti = zbroj('kredit');
+  const obroci = zbroj('obrok');
+  const spusteno = (id: string, naId: string, d: PodaciPovlacenja) =>
+    izmijeni((p) => ({
+      ...p,
+      postavke: { ...p.postavke, bojeGrupa: zamrzniBoje(p) },
+      rezije: d.vrsta === 'grupa' ? premjestiGrupu(p.rezije, id.slice(2), naId.slice(2)) : premjestiReziju(p.rezije, id.slice(2), naId.slice(2)),
+    }));
 
   return (
     <div className="stranica">
@@ -289,10 +309,29 @@ export function ObrociStranica(props: { idi: (r: Ruta) => void }) {
           <span className="plocica-broj">{eur(mjesecno)}</span>
           <span className="plocica-opis">{aktivni.length} aktivnih</span>
         </div>
+        <div className="plocica">
+          <span className="plocica-naslov">Ukupno krediti</span>
+          <span className="plocica-broj">{eur(krediti.preostalo)}</span>
+          <span className="plocica-opis">
+            mjesečno {eur(krediti.mjesecno)} · {krediti.broj} aktivnih
+          </span>
+        </div>
+        <div className="plocica">
+          <span className="plocica-naslov">Ukupno obroci</span>
+          <span className="plocica-broj">{eur(obroci.preostalo)}</span>
+          <span className="plocica-opis">
+            mjesečno {eur(obroci.mjesecno)} · {obroci.broj} aktivnih
+          </span>
+        </div>
       </div>
-      <Kartica naslov="Aktivni">
-        <div className="popis">{aktivni.length ? aktivni.map(red) : <p className="muted">Nema aktivnih otplata.</p>}</div>
-      </Kartica>
+      {!aktivni.length && <p className="muted">Nema aktivnih otplata.</p>}
+      <Povlacenje spusteno={spusteno} unutarGrupe>
+        <SortableContext items={grupe.map((g) => `g:${g}`)} strategy={verticalListSortingStrategy}>
+          {grupe.map((g) => (
+            <GrupaKartica key={g} grupa={g} rezije={aktivni.filter((r) => r.grupa === g)} idi={props.idi} obroci />
+          ))}
+        </SortableContext>
+      </Povlacenje>
       {zavrseni.length > 0 && (
         <Kartica
           naslov="Završeni"
@@ -302,7 +341,13 @@ export function ObrociStranica(props: { idi: (r: Ruta) => void }) {
             </button>
           }
         >
-          {pokaziZavrsene && <div className="popis">{zavrseni.map(red)}</div>}
+          {pokaziZavrsene && (
+            <div className="popis">
+              {zavrseni.map((r) => (
+                <ObrokRed key={r.id} r={r} idi={props.idi} bezPovlacenja />
+              ))}
+            </div>
+          )}
         </Kartica>
       )}
       {nova && <RezijaForma vrsta={nova} zatvori={() => setNova(null)} nakon={(id) => id && props.idi({ stranica: 'rezija', id })} />}
