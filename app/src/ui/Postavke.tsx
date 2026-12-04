@@ -1,21 +1,11 @@
-import { useEffect, useState } from 'react';
-import { odjava, prijavljeniRacun } from '../storage/onedrive';
+import { useState } from 'react';
 import { imeMjeseca } from '../domain/dates';
 import { useStanje } from '../state';
 import { ZADANO_IME } from '../domain/calc';
 import { BrojUnos, Kartica, Polje, hepUFirefoxu, jeAndroid, postaviHepUFirefoxu } from './common';
 
 export function PostavkeStranica() {
-  const { podaci, izmijeni, izvor, ponovnoUcitaj, preuzmiKopiju, zatvori, pricekajSpremanje } = useStanje();
-  const [racun, setRacun] = useState<string | null>(null);
-  useEffect(() => {
-    if (izvor.vrsta === 'onedrive') prijavljeniRacun().then((a) => setRacun(a?.username ?? null));
-  }, [izvor]);
-  const odjaviSe = async () => {
-    await pricekajSpremanje();
-    await odjava();
-    window.location.reload();
-  };
+  const { podaci, izmijeni, izvor, ponovnoUcitaj, preuzmiKopiju, zatvori } = useStanje();
   const [p, setP] = useState(podaci.postavke);
   const promijenjeno = JSON.stringify(p) !== JSON.stringify(podaci.postavke);
   return (
@@ -25,7 +15,6 @@ export function PostavkeStranica() {
       </div>
       <Kartica naslov="Datoteka s podacima">
         <p>{izvor.opis}</p>
-        {racun && <p className="muted">Prijavljen: {racun}</p>}
         <p className="muted">
           Svi podaci su u jednoj Excel datoteci (listovi Režije, Plaćanja, Očitanja, Cjenici, Vaučeri, Promjene rata, Rasporedi, Postavke). Možeš je otvoriti i u Excelu,
           samo nemoj mijenjati naslove stupaca.
@@ -34,9 +23,7 @@ export function PostavkeStranica() {
           <button onClick={ponovnoUcitaj}>Učitaj ponovno</button>
           <button onClick={preuzmiKopiju}>Preuzmi kopiju</button>
           <button onClick={zatvori}>Promijeni datoteku</button>
-          {izvor.vrsta === 'onedrive' && <button onClick={odjaviSe}>Odjava</button>}
         </div>
-        <p className="muted mali">Verzija aplikacije: {__VERZIJA__}</p>
       </Kartica>
       {podaci.rezije.some((r) => r.vrsta === 'struja' && r.aktivna) && <HepKartica />}
       <PlatiteljiKartica />
@@ -99,13 +86,9 @@ function PlatiteljiKartica() {
   };
 
   return (
-    <Kartica naslov="Tko plaća">
-      <p className="muted">
-        Sve režije i plaćanja vode se na tebe, osim onih kod kojih odabereš nekog drugog. Ovdje dodaj druge osobe ili račune s kojih se nešto
-        plaća. Dok nikoga ne dodaš, ova mogućnost je skrivena.
-      </p>
+    <Kartica naslov="Platitelji">
       <div className="forma">
-        <Polje oznaka="Tvoje ime u pregledima" pomoc="npr. Ja ili tvoje ime">
+        <Polje oznaka="Tvoje ime u pregledima">
           <input value={mojeIme} placeholder={ZADANO_IME} onChange={(e) => setMojeIme(e.target.value)} />
         </Polje>
       </div>

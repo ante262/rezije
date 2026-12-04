@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { imaPlatitelje, otvorenPlan, platiteljPlacanja, rataZa, stanjeOtplate, zadaniPlatitelj } from '../domain/calc';
+import { imaPlatitelje, poredaneRezije, pomakniReziju, otvorenPlan, platiteljPlacanja, rataZa, stanjeOtplate, zadaniPlatitelj } from '../domain/calc';
 import { eur, godina, mjesec, nazivMjeseca, prikazDatuma } from '../domain/dates';
-import { VRSTE, type Vrsta } from '../domain/types';
+import { VRSTE, type Rezija, type Vrsta } from '../domain/types';
 import { useStanje } from '../state';
 import { bojaGrupe, Kartica, Oznaka, PlatiteljFilter } from './common';
 import { PopisPlacanja } from './Placanja';
@@ -9,13 +9,13 @@ import { RezijaForma } from './Rezija';
 import type { Ruta } from '../App';
 
 export function RezijeStranica(props: { idi: (r: Ruta) => void }) {
-  const { podaci } = useStanje();
+  const { podaci, izmijeni } = useStanje();
   const [nova, setNova] = useState(false);
   const [neaktivne, setNeaktivne] = useState(false);
-  const lista = podaci.rezije
-    .filter((r) => r.vrsta !== 'obrok' && r.vrsta !== 'kredit')
-    .filter((r) => neaktivne || r.aktivna)
-    .sort((a, b) => a.redoslijed - b.redoslijed);
+  const [poredaj, setPoredaj] = useState(false);
+  const vidljiva = (r: Rezija) => r.vrsta !== 'obrok' && r.vrsta !== 'kredit' && (neaktivne || r.aktivna);
+  const lista = poredaneRezije(podaci.rezije.filter(vidljiva));
+  const pomakni = (id: string, smjer: -1 | 1) => izmijeni((p) => ({ ...p, rezije: pomakniReziju(p.rezije, id, smjer, vidljiva) }));
   const grupe = [...new Set(lista.map((r) => r.grupa))];
   const zadnje = (id: string) => podaci.placanja.filter((x) => x.rezijaId === id).sort((a, b) => (a.datum < b.datum ? -1 : 1)).pop();
   const brojNeaktivnih = podaci.rezije.filter((r) => !r.aktivna && r.vrsta !== 'obrok' && r.vrsta !== 'kredit').length;
@@ -24,14 +24,25 @@ export function RezijeStranica(props: { idi: (r: Ruta) => void }) {
       <div className="naslov-stranice">
         <h1>Režije</h1>
         <div className="akcije">
+          <button className={poredaj ? 'primarno' : ''} onClick={() => setPoredaj(!poredaj)}>{poredaj ? 'Gotovo' : 'Poredaj'}</button>
           <button className="primarno" onClick={() => setNova(true)}>+ Nova režija</button>
         </div>
       </div>
       {grupe.map((g) => (
         <Kartica key={g} naslov={<><span className="tocka" style={{ background: g === 'Jednokratno' ? 'var(--muted)' : bojaGrupe(podaci, g) }} />{g}</>}>
           <div className="popis">
-            {lista.filter((r) => r.grupa === g).map((r) => {
+            {lista.filter((r) => r.grupa === g).map((r, i, uGrupi) => {
               const z = zadnje(r.id);
+              if (poredaj)
+                return (
+                  <div key={r.id} className="popis-stavka poredaj">
+                    <span className="popis-naziv">{r.naziv}</span>
+                    <span className="strelice-poretka">
+                      <button className="ikona" aria-label="Gore" disabled={i === 0} onClick={() => pomakni(r.id, -1)}>▲</button>
+                      <button className="ikona" aria-label="Dolje" disabled={i === uGrupi.length - 1} onClick={() => pomakni(r.id, 1)}>▼</button>
+                    </span>
+                  </div>
+                );
               return (
                 <button key={r.id} className="popis-stavka" onClick={() => props.idi({ stranica: 'rezija', id: r.id })}>
                   <span className="popis-naziv">

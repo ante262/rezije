@@ -28,7 +28,12 @@ export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zat
   const smece = r.vrsta === 'smece';
   const zadnje = zadnjeOcitanje(podaci, r.id);
   const [o, setO] = useState<Partial<Ocitanje>>(
-    props.pocetno ?? { datum: smece ? `${dodajMjesece(sada, -1)}-01` : danas(), vrsta: smece ? 'odvozi' : 'ocitanje' },
+    props.pocetno ?? {
+      datum: smece ? `${dodajMjesece(sada, -1)}-01` : danas(),
+      vrsta: smece ? 'odvozi' : 'ocitanje',
+      vrijednost: smece ? undefined : zadnje?.vrijednost,
+      nt: r.vrsta === 'struja' ? zadnje?.nt : undefined,
+    },
   );
   const [zamjena, setZamjena] = useState(false);
   const rok = smece ? undefined : rokOcitanja(r);
@@ -59,7 +64,12 @@ export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zat
     : [];
   const ukloni = new Set(zamjenjuje.map((x) => x.id));
 
-  // pregled izračuna s novim očitanjem
+  // izračun za taj mjesec prije i poslije novog očitanja
+  const prije = useMemo(
+    () => (o.datum && !smece ? serijaBrojila(podaci, r, { sada, unaprijed: 0 }).find((x) => x.mjesec === mjesec(o.datum!)) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [o.datum, podaci],
+  );
   const pregled = useMemo(() => {
     if (!ok) return undefined;
     const novi = zapisi();
@@ -111,28 +121,30 @@ export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zat
               <input type="date" value={o.datum ?? ''} onChange={(e) => setO({ ...o, datum: e.target.value })} />
             </Polje>
             <Polje oznaka={r.vrsta === 'struja' ? 'Visoka tarifa (VT)' : 'Stanje brojila'} pomoc={zadnje && `zadnje: ${broj(zadnje.vrijednost)} (${prikazDatuma(zadnje.datum)})`}>
-              <BrojUnos velik autoFocus vrijednost={o.vrijednost} promjena={(v) => setO({ ...o, vrijednost: v })} />
+              <BrojUnos velik strelice autoFocus vrijednost={o.vrijednost} promjena={(v) => setO({ ...o, vrijednost: v })} />
             </Polje>
             {r.vrsta === 'struja' && (
               <Polje oznaka="Niska tarifa (NT)" pomoc={zadnje?.nt !== undefined && `zadnje: ${broj(zadnje.nt)}`}>
-                <BrojUnos velik vrijednost={o.nt} promjena={(v) => setO({ ...o, nt: v })} />
+                <BrojUnos velik strelice vrijednost={o.nt} promjena={(v) => setO({ ...o, nt: v })} />
               </Polje>
-            )}
-            {rok && (
-              <label className="kvacica siroko">
-                <input type="checkbox" checked={!!o.prijavljeno} onChange={(e) => setO({ ...o, prijavljeno: e.target.checked })} /> Prijavljeno ({prijavaZa(r)})
-              </label>
             )}
             {rok && (
               <div className="siroko">
                 <PrijavaOcitanja r={r} o={o} />
               </div>
             )}
-            {!props.pocetno && (
-              <label className="kvacica siroko">
-                <input type="checkbox" checked={zamjena} onChange={(e) => setZamjena(e.target.checked)} /> Zamijenjeno je brojilo
-              </label>
-            )}
+            <div className="siroko kvacice">
+              {rok && (
+                <label className="kvacica">
+                  <input type="checkbox" checked={!!o.prijavljeno} onChange={(e) => setO({ ...o, prijavljeno: e.target.checked })} /> Prijavljeno ({prijavaZa(r)})
+                </label>
+              )}
+              {!props.pocetno && (
+                <label className="kvacica">
+                  <input type="checkbox" checked={zamjena} onChange={(e) => setZamjena(e.target.checked)} /> Zamijenjeno brojilo
+                </label>
+              )}
+            </div>
             {zamjena && (
               <>
                 <Polje oznaka={r.vrsta === 'struja' ? 'Završno stanje starog (VT)' : 'Završno stanje starog brojila'}>
@@ -154,36 +166,23 @@ export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zat
       {prozor && (
         <p className={izvanRoka ? 'biljeska upozorenje-tekst' : 'biljeska'}>
           Rok za očitanje i prijavu ({prijavaZa(r)}): {Number(prozor.od.slice(8))}.–{prikazDatuma(prozor.do)}
-          {izvanRoka ? ' — ovo očitanje je izvan roka, pa ga podsjetnik neće računati kao prijavljeno.' : ''}
-        </p>
-      )}
-      {zamjenjuje.length > 0 && (
-        <p className="biljeska">
-          Zamjenjuje {smece ? 'upisani broj odvoza' : 'očitanje'} za {nazivMjeseca(mjesec(o.datum!))}:{' '}
-          {zamjenjuje
-            .map((x) => (smece ? broj(x.vrijednost) : `${prikazDatuma(x.datum)} ${r.vrsta === 'struja' ? `VT ${broj(x.vrijednost)}, NT ${broj(x.nt ?? 0)}` : broj(x.vrijednost)}`))
-            .join('; ')}
-          . U mjesecu se pamti samo zadnje {smece ? 'upisano stanje' : 'očitanje'}
-          {r.vrsta === 'struja' ? ' i iz njega se procjenjuje potrošnja do kraja mjeseca' : ''}.
         </p>
       )}
       {pregled && pregled.izvor === 'ocitanje' && (
         <div className="izracun">
           <div>
             <span className="muted">Potrošnja za {nazivMjeseca(pregled.mjesec)}</span>
-            <b>
-              {r.vrsta === 'struja'
-                ? `VT ${broj(pregled.vt)} + NT ${broj(pregled.nt)} = ${broj(pregled.vt + pregled.nt)} kWh`
-                : `${broj(pregled.kolicina, r.vrsta === 'voda' ? 0 : 0)} ${jedinica(r)}`}
-            </b>
-            {r.vrsta === 'struja' && o.datum && Number(o.datum.slice(8)) < 28 && (
-              <span className="muted">procjena do kraja mjeseca iz očitanja {o.datum.slice(8)}. u mjesecu</span>
+            <PrijePoslije prije={prije && (r.vrsta === 'struja' ? prije.vt + prije.nt : prije.kolicina)} poslije={r.vrsta === 'struja' ? pregled.vt + pregled.nt : pregled.kolicina} format={(v) => `${broj(v, 0)} ${jedinica(r)}`} />
+            {r.vrsta === 'struja' && (
+              <span className="muted">
+                VT {broj(pregled.vt)} · NT {broj(pregled.nt)}
+              </span>
             )}
           </div>
           {pregled.racun !== undefined && (
             <div>
               <span className="muted">Račun</span>
-              <b>{eur(pregled.racun)}</b>
+              <PrijePoslije prije={prije?.racun} poslije={pregled.racun} format={eur} />
               {pregled.vauceri > 0 && <span className="muted">za platiti {eur(pregled.zaPlatiti)} (uz vaučer)</span>}
             </div>
           )}
@@ -204,6 +203,18 @@ export function OcitanjeForma(props: { rezijaId: string; pocetno?: Ocitanje; zat
         <button className="primarno" disabled={!ok} onClick={spremi}>Spremi</button>
       </footer>
     </Modal>
+  );
+}
+
+/** Vrijednost prije → poslije novog unosa; crvena strelica gore ako raste, zelena dolje ako pada. */
+function PrijePoslije(props: { prije?: number; poslije: number; format: (v: number) => string }) {
+  const { prije, poslije, format } = props;
+  const isto = prije === undefined || format(prije) === format(poslije);
+  return (
+    <b className="prije-poslije">
+      {!isto && <span className="prije">{format(prije!)} →</span>} {format(poslije)}
+      {!isto && (poslije > prije! ? <span className="strelica gore" aria-label="više">▲</span> : <span className="strelica dolje" aria-label="manje">▼</span>)}
+    </b>
   );
 }
 

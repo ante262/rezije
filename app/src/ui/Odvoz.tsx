@@ -166,7 +166,7 @@ function RasporedForma(props: { r: Rezija; pocetno: Partial<Raspored>; zatvori: 
         <Polje oznaka="Obavijest">
           <select value={u.obavijest ?? 'do-roka'} onChange={(e) => setU({ ...u, obavijest: e.target.value as VrstaObavijesti })}>
             <option value="do-roka">do odvoza</option>
-            <option value="trajna">nakon odvoza</option>
+            <option value="trajna">do poništavanja</option>
             <option value="ne">bez obavijesti</option>
           </select>
         </Polje>

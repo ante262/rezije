@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { obavijesti, sakrijObavijest, filtrirajMjesec, planiraniOdvozi, podsjetnici, sljedeciOdvoz, obracunaj, planOtplate, poPlatiteljima, pregledMjeseca, serijaBrojila, sveSerije } from './calc';
+import { obavijesti, poredaneRezije, pomakniReziju, sakrijObavijest, filtrirajMjesec, planiraniOdvozi, podsjetnici, sljedeciOdvoz, obracunaj, planOtplate, poPlatiteljima, pregledMjeseca, serijaBrojila, sveSerije } from './calc';
 import type { Podaci, Rezija, StavkaCjenika } from './types';
 import { ZADANE_POSTAVKE } from './types';
 import { citajDatoteku, zapisiDatoteku } from './workbook';
@@ -277,5 +277,20 @@ describe('obavijesti', () => {
     expect(b('2026-12-09', placeno)).toEqual([]);
     // do-roka nestaje nakon roka
     expect(b('2026-12-09', { ...p, rezije: [{ ...r, obavijest: 'do-roka' }] })).toEqual([]);
+  });
+});
+
+describe('redoslijed režija', () => {
+  const rz = (id: string, grupa: string, redoslijed: number) => ({ id, grupa, redoslijed, naziv: id, vrsta: 'jednostavna', aktivna: true }) as Rezija;
+  const lista = [rz('a', 'Režije', 1), rz('b', 'Stan', 2), rz('c', 'Režije', 3), rz('d', 'Režije', 99)];
+  it('grupira po grupi', () => {
+    expect(poredaneRezije(lista).map((r) => r.id)).toEqual(['a', 'c', 'd', 'b']);
+  });
+  it('pomiče unutar grupe', () => {
+    const p = pomakniReziju(lista, 'd', -1);
+    expect(poredaneRezije(p).map((r) => r.id)).toEqual(['a', 'd', 'c', 'b']);
+    expect(pomakniReziju(lista, 'a', -1)).toBe(lista);
+    expect(pomakniReziju(lista, 'd', 1)).toBe(lista);
+    expect(poredaneRezije(pomakniReziju(lista, 'a', 1, (r) => r.id !== 'c')).map((r) => r.id)).toEqual(['c', 'd', 'a', 'b']);
   });
 });
