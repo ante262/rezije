@@ -291,6 +291,13 @@ describe('redoslijed režija', () => {
     const u = premjestiReziju(lista, 'a', 'b');
     expect(poredaneRezije(u).map((r) => `${r.id}:${r.grupa}`)).toEqual(['c:Režije', 'd:Režije', 'b:Stan', 'a:Stan']);
   });
+  it('umeće iznad ili ispod režije u drugoj grupi', () => {
+    // b (Stan) je ispod grupe Režije: na dno grupe iznad i na vrh grupe ispod
+    expect(poredaneRezije(premjestiReziju(lista, 'b', 'd', true)).map((r) => `${r.id}:${r.grupa}`)).toEqual(['a:Režije', 'c:Režije', 'd:Režije', 'b:Režije']);
+    const dvije = [...lista, rz('e', 'Stan', 100)];
+    expect(poredaneRezije(premjestiReziju(dvije, 'a', 'b', false)).map((r) => r.id)).toEqual(['c', 'd', 'a', 'b', 'e']);
+    expect(poredaneRezije(premjestiReziju(dvije, 'a', 'b', false)).find((r) => r.id === 'a')!.grupa).toBe('Stan');
+  });
   it('premješta grupu', () => {
     expect(poredaneRezije(premjestiGrupu(lista, 'Stan', 'Režije')).map((r) => r.id)).toEqual(['b', 'a', 'c', 'd']);
   });

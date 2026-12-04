@@ -267,11 +267,11 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
       >
         <div className="tablica-omot">
           <Povlacenje
-            spusteno={(id, naId) =>
+            spusteno={(id, naId, _d, ispod) =>
               izmijeni((p) => ({
                 ...p,
                 postavke: { ...p.postavke, bojeGrupa: zamrzniBoje(p) },
-                rezije: premjestiReziju(p.rezije, id.slice(2), naId.slice(2)),
+                rezije: premjestiReziju(p.rezije, id.slice(2), naId.slice(2), ispod),
               }))
             }
           >
