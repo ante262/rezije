@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AccountInfo } from '@azure/msal-browser';
 import { zapisiDatoteku } from '../domain/workbook';
 import { ZADANE_POSTAVKE, type Podaci } from '../domain/types';
@@ -20,7 +20,7 @@ const PRAZNO: Podaci = {
 };
 
 /** Početni ekran: odabir datoteke (OneDrive ili lokalno) i automatsko otvaranje zapamćene. */
-export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void }) {
+export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; kostur?: ReactNode }) {
   const [greska, setGreska] = useState<string>();
   const [radi, setRadi] = useState(true);
   const [racun, setRacun] = useState<AccountInfo | null>(null);
@@ -73,12 +73,7 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void }) 
     }
   };
 
-  if (radi)
-    return (
-      <div className="pocetak">
-        <p className="muted">Učitavanje…</p>
-      </div>
-    );
+  if (radi) return props.kostur ?? null;
 
   return (
     <div className="pocetak">

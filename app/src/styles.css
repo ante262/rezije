@@ -200,7 +200,8 @@ input.velik {
   gap: 4px;
 }
 .polje.siroko,
-.kvacica.siroko {
+.kvacica.siroko,
+.forma > .siroko {
   grid-column: 1 / -1;
 }
 .oznaka {
@@ -1186,5 +1187,43 @@ nav a.roditelj {
     top: calc(100% + 4px);
     left: auto;
     right: 0;
+  }
+}
+
+.kost {
+  display: block;
+  max-width: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--grid) 50%, var(--surface-2) 100%);
+  background-size: 200% 100%;
+  animation: kost 1.4s ease-in-out infinite;
+}
+.plocica .kost + .kost {
+  margin-top: 8px;
+}
+.kostur-kartica {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.kostur-red {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+@keyframes kost {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kost,
+  .vrtuljak {
+    animation-duration: 3s;
   }
 }
