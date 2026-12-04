@@ -133,10 +133,17 @@ function Ljuska() {
       return [];
     }
   });
-  const prebaci = (k: string) => {
-    const n = otvoreni.includes(k) ? otvoreni.filter((x) => x !== k) : [...otvoreni, k];
+  const spremiOtvorene = (n: string[]) => {
     setOtvoreni(n);
     localStorage.setItem('rezije.izbornik', JSON.stringify(n));
+  };
+  // na stranici pojedine režije njen odjeljak je uvijek otvoren
+  const roditelj = ruta.stranica === 'rezija' ? (podaci.rezije.some((r) => r.id === ruta.id && jeObrok(r)) ? 'obroci' : 'rezije') : null;
+  const otvoren = (k: string) => roditelj === k || otvoreni.includes(k);
+  // klik na odjeljak: na njegovoj stranici otvara/zatvara popis, inače vodi na stranicu i popis ostaje otvoren
+  const prebaci = (k: string) => {
+    if (ruta.stranica === k) spremiOtvorene(otvoreni.includes(k) ? otvoreni.filter((x) => x !== k) : [...otvoreni, k]);
+    else if (!otvoreni.includes(k)) spremiOtvorene([...otvoreni, k]);
   };
 
   return (
@@ -149,18 +156,18 @@ function Ljuska() {
               <a
                 href={uHash(n.ruta)}
                 className={aktivno(n.ruta) && ruta.stranica !== 'rezija' ? 'aktivno' : aktivno(n.ruta) ? 'roditelj' : ''}
-                aria-expanded={(podstavke[n.ruta.stranica]?.length ?? 0) > 0 ? otvoreni.includes(n.ruta.stranica) : undefined}
+                aria-expanded={(podstavke[n.ruta.stranica]?.length ?? 0) > 0 ? otvoren(n.ruta.stranica) : undefined}
                 onClick={() => (podstavke[n.ruta.stranica]?.length ?? 0) > 0 && prebaci(n.ruta.stranica)}
               >
                 <span aria-hidden className="nav-ikona">{n.ikona}</span>
                 <span className="nav-naziv">{n.naziv}</span>
                 {(podstavke[n.ruta.stranica]?.length ?? 0) > 0 && (
-                  <span aria-hidden className={`nav-strelica${otvoreni.includes(n.ruta.stranica) ? ' otvoreno' : ''}`}>
+                  <span aria-hidden className={`nav-strelica${otvoren(n.ruta.stranica) ? ' otvoreno' : ''}`}>
                     ›
                   </span>
                 )}
               </a>
-              {otvoreni.includes(n.ruta.stranica) && (podstavke[n.ruta.stranica]?.length ?? 0) > 0 && (
+              {otvoren(n.ruta.stranica) && (podstavke[n.ruta.stranica]?.length ?? 0) > 0 && (
                 <div className="nav-pod">
                   {podstavke[n.ruta.stranica]!.map((r) => (
                     <a
