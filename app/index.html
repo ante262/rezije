@@ -7,9 +7,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#2a78d6" />
     <title>Režije</title>
+    <style>
+      html { background: #f9f9f7; }
+      body { margin: 0; }
+      .k0 { max-width: 1100px; padding: 24px 28px; display: flex; flex-direction: column; gap: 14px; }
+      .k0 i { display: block; height: 90px; border-radius: 10px; background: #f3f2ee; animation: k0 1.4s ease-in-out infinite alternate; }
+      .k0 i:first-child { height: 28px; width: 160px; }
+      .k0 i:last-child { height: 240px; }
+      @keyframes k0 { to { opacity: 0.45; } }
+      @media (prefers-color-scheme: dark) { html { background: #0d0d0d; } .k0 i { background: #232322; } }
+      @media (min-width: 761px) { .k0 { margin-left: 220px; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="k0" aria-label="Učitavanje"><i></i><i></i><i></i></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

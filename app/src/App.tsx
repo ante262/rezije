@@ -166,9 +166,70 @@ function Ljuska() {
   );
 }
 
+/** Kostur aplikacije dok se podaci učitavaju. */
+function Kostur() {
+  const red = (w: string, h = 14) => <span className="kost" style={{ width: w, height: h }} />;
+  return (
+    <div className="ljuska" aria-busy="true" aria-label="Učitavanje">
+      <nav className="bocna">
+        <div className="logo">Režije</div>
+        <div className="nav-popis">
+          {NAV.map((n, i) => (
+            <a key={n.naziv} className={i === 0 ? 'aktivno' : ''} aria-disabled>
+              <span aria-hidden className="nav-ikona">{n.ikona}</span>
+              {n.naziv}
+            </a>
+          ))}
+        </div>
+        <span className="status">
+          <span className="vrtuljak" aria-hidden /> Učitavanje…
+        </span>
+      </nav>
+      <main>
+        <div className="mob-status">
+          <span className="status">
+            <span className="vrtuljak" aria-hidden /> Učitavanje…
+          </span>
+        </div>
+        <div className="stranica">
+          <div className="naslov-stranice">{red('160px', 28)}</div>
+          <div className="plocice">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="plocica">
+                {red('45%', 12)}
+                {red('70%', 26)}
+                {red('55%', 12)}
+              </div>
+            ))}
+          </div>
+          {[5, 3].map((n, k) => (
+            <div key={k} className="kartica kostur-kartica">
+              {red('30%', 16)}
+              {Array.from({ length: n }, (_, i) => (
+                <div key={i} className="kostur-red">
+                  {red(`${40 + ((i * 17) % 35)}%`)}
+                  {red('70px')}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </main>
+      <nav className="donja">
+        {NAV.map((n, i) => (
+          <a key={n.naziv} className={i === 0 ? 'aktivno' : ''} aria-disabled>
+            <span aria-hidden className="nav-ikona">{n.ikona}</span>
+            <span>{n.naziv}</span>
+          </a>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
 export default function App() {
   const [otvoreno, setOtvoreno] = useState<{ izvor: Izvor; podaci: Podaci } | null>(null);
-  if (!otvoreno) return <Pocetak otvoreno={(izvor, podaci) => setOtvoreno({ izvor, podaci })} />;
+  if (!otvoreno) return <Pocetak kostur={<Kostur />} otvoreno={(izvor, podaci) => setOtvoreno({ izvor, podaci })} />;
   return (
     <StanjeProvider
       izvor={otvoreno.izvor}
