@@ -53,6 +53,8 @@ export interface Rezija {
   brojMjesta?: string;
   /** šifra / korisnički broj za prijavu očitanja (npr. vodovod) */
   sifraPrijave?: string;
+  /** plaća se za tekući mjesec (zadano: za prošli) */
+  unaprijed?: boolean;
   napomena?: string;
 }
 

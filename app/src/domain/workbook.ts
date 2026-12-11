@@ -26,6 +26,7 @@ const SHEME: Record<'rezije' | 'placanja' | 'ocitanja' | 'cjenici' | 'vauceri' |
       { kljuc: 'brojRata', naslov: 'Broj rata', tip: 'broj', sirina: 9 },
       { kljuc: 'zadnjaRata', naslov: 'Zadnja rata', tip: 'datum', sirina: 11 },
       { kljuc: 'danPlacanja', naslov: 'Dan plaćanja', tip: 'broj', sirina: 11 },
+      { kljuc: 'unaprijed', naslov: 'Plaćanje unaprijed', tip: 'bool', sirina: 10 },
       { kljuc: 'zadaniIznos', naslov: 'Zadani iznos', tip: 'broj', sirina: 11 },
       { kljuc: 'obavijest', naslov: 'Obavijest', tip: 'tekst', sirina: 10 },
       { kljuc: 'obavijestDana', naslov: 'Obavijest dana prije', tip: 'broj', sirina: 10 },

@@ -880,3 +880,6 @@ export function premjestiGrupu(rezije: Rezija[], grupa: string, naGrupu: string)
   g.splice(k, 0, grupa);
   return prenumeriraj(rezije, g.flatMap((x) => sve.filter((r) => r.grupa === x)));
 }
+
+/** Za koji se mjesec plaća: prošli, a za plaćanje unaprijed tekući. */
+export const mjesecZaPlacanje = (r: Rezija | undefined, mjesecPlacanja: string) => (r?.unaprijed ? mjesecPlacanja : dodajMjesece(mjesecPlacanja, -1));
