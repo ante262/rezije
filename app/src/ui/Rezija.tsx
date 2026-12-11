@@ -32,10 +32,11 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
   // obrok: unos iznosa rate ili ukupnog iznosa (rata = ukupno / broj rata)
   const [unosPo, setUnosPo] = useState<'rata' | 'ukupno'>('rata');
   const [ukupno, setUkupno] = useState<number | undefined>(undefined);
-  const brojRataPlana =
+  const rateDatumi =
     plan && r.prvaRata && (krajPo === 'broj' ? r.brojRata : r.zadnjaRata)
-      ? planOtplate({ ...(r as Rezija), iznosRate: 1, brojRata: krajPo === 'broj' ? r.brojRata : undefined, zadnjaRata: krajPo === 'datum' ? r.zadnjaRata : undefined }, []).length
-      : 0;
+      ? planOtplate({ ...(r as Rezija), iznosRate: 1, brojRata: krajPo === 'broj' ? r.brojRata : undefined, zadnjaRata: krajPo === 'datum' ? r.zadnjaRata : undefined }, [])
+      : [];
+  const brojRataPlana = rateDatumi.length;
   const iznosRate = plan && unosPo === 'ukupno' ? (ukupno && brojRataPlana ? round2(ukupno / brojRataPlana) : undefined) : r.iznosRate;
   const imaIznos = !plan && r.vrsta !== 'jednokratno';
   const ok = r.naziv?.trim() && r.vrsta && (!plan || (iznosRate && r.prvaRata));
@@ -158,7 +159,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
         {plan && (
           <>
             {r.vrsta === 'obrok' && (
-              <Polje oznaka="Unosim">
+              <Polje oznaka="Unosim" noviRed>
                 <select
                   value={unosPo}
                   onChange={(e) => {
@@ -175,6 +176,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
             {unosPo === 'ukupno' && r.vrsta === 'obrok' ? (
               <Polje
                 oznaka="Ukupan iznos (€)"
+                noviRed
                 pomoc={
                   iznosRate
                     ? brojRataPlana > 1 && round2(ukupno! - iznosRate * (brojRataPlana - 1)) !== iznosRate
@@ -186,28 +188,36 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
                 <BrojUnos vrijednost={ukupno} promjena={setUkupno} />
               </Polje>
             ) : (
-              <Polje oznaka="Iznos rate (€)" pomoc={!novo && podaci.promjeneRata.some((x) => x.rezijaId === r.id) ? 'početni iznos, promjene su na stranici kredita' : undefined}>
+              <Polje oznaka="Iznos rate (€)" noviRed>
                 <BrojUnos vrijednost={r.iznosRate} promjena={(v) => setR({ ...r, iznosRate: v })} />
               </Polje>
             )}
-            <Polje oznaka="Prva rata">
-              <input type="date" value={r.prvaRata ?? ''} onChange={(e) => setR({ ...r, prvaRata: e.target.value })} />
+            <Polje oznaka="Dospijeće">
+              <BrojUnos vrijednost={r.danPlacanja} placeholder={r.prvaRata ? String(Number(r.prvaRata.slice(8, 10))) : undefined} promjena={(v) => setR({ ...r, danPlacanja: v })} />
             </Polje>
-            <Polje oznaka="Kraj otplate">
+            <Polje oznaka="Način otplate" noviRed>
               <select value={krajPo} onChange={(e) => setKrajPo(e.target.value as 'broj' | 'datum')}>
                 <option value="broj">broj rata</option>
                 <option value="datum">datum zadnje rate</option>
               </select>
             </Polje>
-            {krajPo === 'broj' ? (
-              <Polje oznaka="Broj rata" pomoc="računajući od prve rate">
+            <Polje oznaka="Broj rata">
+              {krajPo === 'broj' ? (
                 <BrojUnos vrijednost={r.brojRata} promjena={(v) => setR({ ...r, brojRata: v })} />
-              </Polje>
-            ) : (
-              <Polje oznaka="Zadnja rata">
+              ) : (
+                <input disabled value={brojRataPlana || ''} />
+              )}
+            </Polje>
+            <Polje oznaka="Prva rata" noviRed>
+              <input type="date" value={r.prvaRata ?? ''} onChange={(e) => setR({ ...r, prvaRata: e.target.value })} />
+            </Polje>
+            <Polje oznaka="Zadnja rata">
+              {krajPo === 'datum' ? (
                 <input type="date" value={r.zadnjaRata ?? ''} onChange={(e) => setR({ ...r, zadnjaRata: e.target.value })} />
-              </Polje>
-            )}
+              ) : (
+                <input type="date" disabled value={rateDatumi.at(-1)?.datum ?? ''} />
+              )}
+            </Polje>
           </>
         )}
         {imaIznos && (
@@ -215,7 +225,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
             <BrojUnos vrijednost={r.zadaniIznos} promjena={(v) => setR({ ...r, zadaniIznos: v })} />
           </Polje>
         )}
-        {r.vrsta !== 'jednokratno' && (
+        {r.vrsta !== 'jednokratno' && !plan && (
           <Polje oznaka="Dospijeće" noviRed={!imaIznos && !plan}>
             <BrojUnos vrijednost={r.danPlacanja} promjena={(v) => setR({ ...r, danPlacanja: v })} />
           </Polje>
