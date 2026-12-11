@@ -68,7 +68,7 @@ async function token(): Promise<string> {
   try {
     return (await pca.acquireTokenSilent({ scopes: SCOPES, account: acc })).accessToken;
   } catch (e) {
-    if (e instanceof AuthError && MREZA.includes(e.errorCode)) throw new Error('Nema veze s internetom.');
+    if (e instanceof AuthError && MREZA.includes(e.errorCode)) throw new Error('Nije povezano s internetom.');
     throw new PrijavaIstekla();
   }
 }
