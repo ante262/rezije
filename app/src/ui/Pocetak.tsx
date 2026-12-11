@@ -105,7 +105,7 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; ko
       <p className="muted">Podaci su u tvojoj Excel datoteci. Odaberi gdje se nalazi.</p>
       {greska && <p className="greska">{greska}</p>}
 
-      <Kartica naslov="OneDrive (računalo i mobitel)">
+      <Kartica naslov="OneDrive">
         {!cid || !clientId() ? (
           <>
             <p className="muted">
@@ -125,7 +125,7 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; ko
           <>
             {istekla && <p className="greska">Prijava je istekla.</p>}
             <button className="primarno" onClick={() => prijava().catch((e) => setGreska(String(e)))}>
-              {istekla ? 'Prijavi se ponovno' : 'Prijava s Microsoft računom'}
+              {istekla ? 'Prijava' : 'Prijava s Microsoft računom'}
             </button>
           </>
         ) : (
@@ -176,7 +176,6 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; ko
       <Kartica naslov="Datoteka na ovom računalu">
         {podrzanLokalni() ? (
           <>
-            <p className="muted">Npr. datoteka u OneDrive mapi na računalu. Izmjene se spremaju izravno u nju (Chrome / Edge).</p>
             <div className="akcije">
               {trebaDozvolu && (
                 <button className="primarno" onClick={async () => { const l = await zapamcenaLokalna(true); if (l && l !== 'treba-dozvolu') otvori(l); }}>
