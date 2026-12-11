@@ -17,7 +17,7 @@ import { broj, datumUMjesecu, danas, dodajMjesece, eur, mjesec, nazivMjeseca, ra
 import type { Placanje } from '../domain/types';
 import { useStanje } from '../state';
 import { bojaGrupe, zamrzniBoje, grupe, Kartica, MjesecBirac, Oznaka, PlatiteljFilter } from './common';
-import { MjesecniGraf } from './Grafovi';
+import { MjesecniGraf, NEPLACENO } from './Grafovi';
 import { OcitanjeForma } from './Brojilo';
 import { PlacanjeForma } from './Placanja';
 import { OdvozForma } from './Odvoz';
@@ -74,7 +74,12 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
       mjesec: m.mjesec,
       procjena: m.mjesec > sada || (m.mjesec === sada && m.ocekivano > 0),
     };
-    for (const g of gr) o[g] = round2(m.stavke.filter((s) => s.rezija.grupa === g).reduce((a, s) => a + s.iznos + s.naknada, 0));
+    for (const g of gr) {
+      const st = m.stavke.filter((s) => s.rezija.grupa === g);
+      const zbroj = (x: typeof st) => round2(x.reduce((a, s) => a + s.iznos + s.naknada, 0));
+      o[g] = zbroj(st.filter((s) => s.status !== 'ocekivano'));
+      o[g + NEPLACENO] = zbroj(st.filter((s) => s.status === 'ocekivano'));
+    }
     return o as { mjesec: string; procjena: boolean } & Record<string, number>;
   });
 
@@ -227,11 +232,11 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
       >
         <MjesecniGraf
           podaci={grafPodaci}
-          serije={gr.filter((g) => grafPodaci.some((d) => d[g] > 0)).map((g) => ({ kljuc: g, boja: bojaGrupe(podaci, g) }))}
+          serije={gr.filter((g) => grafPodaci.some((d) => d[g] + d[g + NEPLACENO] > 0)).map((g) => ({ kljuc: g, boja: bojaGrupe(podaci, g) }))}
           odabran={odabran}
           klik={setOdabran}
         />
-        <p className="biljeska">Svjetliji stupci su procjena. Klikni na stupac za detalje mjeseca.</p>
+        <p className="biljeska">Svjetlije je neplaćeno. Klikni na stupac za detalje mjeseca.</p>
       </Kartica>
 
       <div id="popis-mjeseca" />

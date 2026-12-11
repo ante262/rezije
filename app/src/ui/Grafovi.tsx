@@ -5,6 +5,9 @@ import { BOJE } from './common';
 const os = { stroke: 'var(--muted)', fontSize: 12, tickLine: false } as const;
 const fmtOs = (v: number) => (Math.abs(v) >= 1000 ? `${broj(v / 1000, 1)}k` : broj(v));
 
+/** sufiks ključa za neplaćeni (očekivani) dio grupe u mjesečnom grafu */
+export const NEPLACENO = '\u0000n';
+
 interface Serija {
   kljuc: string;
   boja: string;
@@ -20,7 +23,16 @@ function TooltipSadrzaj(props: {
 }) {
   if (!props.active || !props.payload?.length) return null;
   const f = props.jedinica ?? eur;
-  const stavke = props.payload.filter((x) => x.value !== undefined && x.value !== null && x.value !== 0);
+  // plaćeni i neplaćeni dio iste grupe zbrajaju se u jedan red
+  const zbroj = new Map<string, { name?: string; value: number; color?: string }>();
+  for (const x of props.payload) {
+    if (x.value === undefined || x.value === null || x.value === 0) continue;
+    const k = x.name ?? '';
+    const s = zbroj.get(k);
+    if (s) s.value += x.value;
+    else zbroj.set(k, { name: x.name, value: x.value, color: x.color });
+  }
+  const stavke = [...zbroj.values()];
   const procjena = props.payload[0]?.payload?.procjena;
   return (
     <div className="tooltip">
@@ -46,7 +58,7 @@ function TooltipSadrzaj(props: {
   );
 }
 
-/** Mjesečni troškovi po grupama (složeni stupci); procijenjeni mjeseci su svjetliji. */
+/** Mjesečni troškovi po grupama (složeni stupci); neplaćeni dio grupe je svjetliji. */
 export function MjesecniGraf(props: {
   podaci: ({ mjesec: string; procjena: boolean } & Record<string, number | string | boolean>)[];
   serije: Serija[];
@@ -54,6 +66,10 @@ export function MjesecniGraf(props: {
   klik?: (m: string) => void;
   visina?: number;
 }) {
+  const kljucevi = props.serije.flatMap((s) => [s.kljuc, s.kljuc + NEPLACENO]);
+  // zaobljen je samo najviši dio stupca
+  const vrh = new Map(props.podaci.map((d) => [d.mjesec, kljucevi.findLast((k) => Number(d[k] ?? 0) > 0)]));
+  const tamno = (d: { mjesec: string }) => (props.odabran && d.mjesec !== props.odabran ? 0.75 : 1);
   return (
     <div className="graf">
       <ResponsiveContainer width="100%" height={props.visina ?? 280}>
@@ -71,27 +87,30 @@ export function MjesecniGraf(props: {
           <YAxis tickFormatter={fmtOs} {...os} axisLine={false} width={44} />
           <Tooltip cursor={{ fill: 'var(--hover)' }} content={<TooltipSadrzaj naslov={(l) => kratkiMjesec(String(l))} ukupno />} />
           <Legend itemSorter={null} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: 'var(--text-2)' }} />
-          {props.serije.map((s, i) => (
-            <Bar
-              key={s.kljuc}
-              dataKey={s.kljuc}
-              name={s.kljuc}
-              stackId="a"
-              fill={s.boja}
-              stroke="var(--surface)"
-              strokeWidth={1}
-              radius={i === props.serije.length - 1 ? [4, 4, 0, 0] : 0}
-              isAnimationActive={false}
-            >
-              {props.podaci.map((d) => (
-                <Cell
-                  key={d.mjesec}
-                  fillOpacity={d.procjena ? 0.4 : props.odabran && d.mjesec !== props.odabran ? 0.75 : 1}
-                  cursor={props.klik ? 'pointer' : undefined}
-                />
-              ))}
-            </Bar>
-          ))}
+          {props.serije.flatMap((s) =>
+            [s.kljuc, s.kljuc + NEPLACENO].map((k) => (
+              <Bar
+                key={k}
+                dataKey={k}
+                name={s.kljuc}
+                stackId="a"
+                fill={s.boja}
+                stroke="var(--surface)"
+                strokeWidth={1}
+                legendType={k === s.kljuc ? undefined : 'none'}
+                isAnimationActive={false}
+              >
+                {props.podaci.map((d) => (
+                  <Cell
+                    key={d.mjesec}
+                    fillOpacity={k === s.kljuc ? tamno(d) : 0.4 * tamno(d)}
+                    radius={(vrh.get(d.mjesec) === k ? [4, 4, 0, 0] : 0) as unknown as number}
+                    cursor={props.klik ? 'pointer' : undefined}
+                  />
+                ))}
+              </Bar>
+            )),
+          )}
         </BarChart>
       </ResponsiveContainer>
     </div>
