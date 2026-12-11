@@ -5,8 +5,9 @@ import type { Podaci } from './domain/types';
 import { citajDatoteku, zapisiDatoteku } from './domain/workbook';
 import type { Izvor } from './storage/izvor';
 import { preuzmi } from './storage/lokalno';
+import { PrijavaIstekla } from './storage/onedrive';
 
-type Status = { vrsta: 'spremno' } | { vrsta: 'spremanje' } | { vrsta: 'greska'; poruka: string } | { vrsta: 'nespremljeno' };
+type Status = { vrsta: 'spremno' } | { vrsta: 'spremanje' } | { vrsta: 'greska'; poruka: string; istekla?: boolean } | { vrsta: 'nespremljeno' };
 
 interface Stanje {
   podaci: Podaci;
@@ -69,7 +70,7 @@ export function StanjeProvider(props: { izvor: Izvor; pocetni: Podaci; zatvori: 
           await props.izvor.spremi(zapisiDatoteku(zadnji.current));
           setStatus({ vrsta: 'spremno' });
         } catch (e) {
-          setStatus({ vrsta: 'greska', poruka: e instanceof Error ? e.message : String(e) });
+          setStatus({ vrsta: 'greska', poruka: e instanceof Error ? e.message : String(e), istekla: e instanceof PrijavaIstekla });
         }
       });
       return red.current;

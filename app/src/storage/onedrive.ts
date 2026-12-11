@@ -1,4 +1,4 @@
-import { InteractionRequiredAuthError, PublicClientApplication, type AccountInfo } from '@azure/msal-browser';
+import { AuthError, PublicClientApplication, type AccountInfo } from '@azure/msal-browser';
 import { SukobVerzija, type Izvor } from './izvor';
 
 /**
@@ -36,8 +36,19 @@ export function prijavljeniRacun(): Promise<AccountInfo | null> {
 
 export async function prijava(): Promise<void> {
   await prijavljeniRacun();
-  await pca!.loginRedirect({ scopes: SCOPES, prompt: 'select_account' });
+  // istekla prijava: odmah na isti račun, bez odabira računa
+  const acc = pca!.getActiveAccount();
+  await pca!.loginRedirect({ scopes: SCOPES, ...(acc ? { loginHint: acc.username } : { prompt: 'select_account' }) });
 }
+
+/** Token se više ne može obnoviti bez ponovne prijave. */
+export class PrijavaIstekla extends Error {
+  constructor() {
+    super('Prijava je istekla.');
+  }
+}
+
+const MREZA = ['no_network_connectivity', 'post_request_failed', 'get_request_failed'];
 
 /**
  * Odjava samo iz ove aplikacije: briše se Microsoftov token u pregledniku.
@@ -57,9 +68,18 @@ async function token(): Promise<string> {
   try {
     return (await pca.acquireTokenSilent({ scopes: SCOPES, account: acc })).accessToken;
   } catch (e) {
-    if (e instanceof InteractionRequiredAuthError) {
-      await pca.acquireTokenRedirect({ scopes: SCOPES, account: acc });
-    }
+    if (e instanceof AuthError && MREZA.includes(e.errorCode)) throw new Error('Nema veze s internetom.');
+    throw new PrijavaIstekla();
+  }
+}
+
+/** Može li se dobiti token bez ponovne prijave. */
+export async function prijavaVrijedi(): Promise<boolean> {
+  try {
+    await token();
+    return true;
+  } catch (e) {
+    if (e instanceof PrijavaIstekla) return false;
     throw e;
   }
 }
