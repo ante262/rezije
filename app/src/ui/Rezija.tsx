@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { HEP_PRIJAVA, poredaneRezije, imaPlatitelje, ispravanOmm, nazivBrojaMjesta, otvorenPlan, planOtplate, prijavaZa, rokOcitanja, rokUTekst, rataZa, stanjeOtplate } from '../domain/calc';
+import { HEP_PRIJAVA, mjesecZaPlacanje, poredaneRezije, imaPlatitelje, ispravanOmm, nazivBrojaMjesta, otvorenPlan, planOtplate, prijavaZa, rokOcitanja, rokUTekst, rataZa, stanjeOtplate } from '../domain/calc';
 import { brojMjeseca, danas, dodajMjesece, eur, godina, mjesec, nazivMjeseca, prikazDatuma, round2 } from '../domain/dates';
 import { VRSTE, ZADANO_DANA_OBAVIJESTI, type VrstaObavijesti, type PromjenaRate, type Rezija, type Vaucer, type Vrsta } from '../domain/types';
 import { noviId, useStanje } from '../state';
@@ -61,6 +61,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
       zadnjaRata: plan && krajPo === 'datum' ? r.zadnjaRata : undefined,
       danPlacanja: r.danPlacanja ?? (plan && r.prvaRata ? Number(r.prvaRata.slice(8, 10)) : undefined),
       platitelj: r.platitelj || undefined,
+      unaprijed: r.unaprijed || undefined,
       obavijest: r.vrsta !== 'jednokratno' && r.obavijest && r.obavijest !== 'trajna' ? r.obavijest : undefined,
       obavijestDana: r.vrsta !== 'jednokratno' ? r.obavijestDana : undefined,
       rokOcitanja: r.rokOcitanja?.trim() || undefined,
@@ -280,6 +281,9 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
         )}
         <label className="kvacica">
           <input type="checkbox" checked={r.aktivna ?? true} onChange={(e) => setR({ ...r, aktivna: e.target.checked })} /> Aktivna (ulazi u procjene)
+        </label>
+        <label className="kvacica">
+          <input type="checkbox" checked={!!r.unaprijed} onChange={(e) => setR({ ...r, unaprijed: e.target.checked || undefined })} /> Plaćanje unaprijed
         </label>
         <Polje oznaka="Napomena" siroko>
           <input value={r.napomena ?? ''} onChange={(e) => setR({ ...r, napomena: e.target.value })} />
@@ -632,7 +636,7 @@ export function RezijaStranica(props: { id: string; idi: (r: Ruta) => void }) {
         <PopisPlacanja rezijaId={r.id} limit={12} />
       </Kartica>
       {uredi && <RezijaForma pocetno={r} zatvori={() => setUredi(false)} nakon={(id) => !id && props.idi({ stranica: 'rezije' })} />}
-      {placanje && <PlacanjeForma pocetno={{ rezijaId: r.id, datum: danas(), zaMjesec: brojilo ? dodajMjesece(mjesec(danas()), -1) : undefined }} zatvori={() => setPlacanje(false)} />}
+      {placanje && <PlacanjeForma pocetno={{ rezijaId: r.id, datum: danas(), zaMjesec: mjesecZaPlacanje(r, mjesec(danas())) }} zatvori={() => setPlacanje(false)} />}
     </div>
   );
 }

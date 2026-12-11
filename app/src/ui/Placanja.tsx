@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { imaPlatitelje, ocekivano, platiteljPlacanja, vauceriZa, zadaniPlatitelj, type FilterPlatitelja } from '../domain/calc';
-import { danas, dodajMjesece, eur, mjesec, nazivMjeseca, prikazDatuma, round2 } from '../domain/dates';
+import { imaPlatitelje, mjesecZaPlacanje, ocekivano, platiteljPlacanja, vauceriZa, zadaniPlatitelj, type FilterPlatitelja } from '../domain/calc';
+import { danas, eur, mjesec, nazivMjeseca, prikazDatuma, round2 } from '../domain/dates';
 import type { Placanje, Rezija } from '../domain/types';
 import { noviId, useStanje } from '../state';
 import { BrojUnos, Modal, PlatiteljOdabir, Polje } from './common';
@@ -16,7 +16,7 @@ export function PlacanjeForma(props: { pocetno?: Partial<Placanje>; zatvori: () 
   const [p, setP] = useState<Partial<Placanje>>(() => {
     const datum = props.pocetno?.datum ?? danas();
     const r = podaci.rezije.find((x) => x.id === props.pocetno?.rezijaId);
-    const zaMjesec = props.pocetno?.zaMjesec ?? (r && ['struja', 'voda', 'smece'].includes(r.vrsta) ? dodajMjesece(mjesec(datum), -1) : undefined);
+    const zaMjesec = props.pocetno?.zaMjesec ?? (r ? mjesecZaPlacanje(r, mjesec(datum)) : undefined);
     const pocetno: Partial<Placanje> = { datum, zaMjesec, ...props.pocetno };
     if (!pocetno.id && !pocetno.platitelj && r?.platitelj) pocetno.platitelj = r.platitelj;
     // račun iz izračuna (struja, voda, smeće) ako nije zadan
@@ -62,7 +62,7 @@ export function PlacanjeForma(props: { pocetno?: Partial<Placanje>; zatvori: () 
     setP((s) => {
       const n = { ...s, ...izmjena };
       const r = podaci.rezije.find((x) => x.id === n.rezijaId);
-      if (r && izmjena.rezijaId && ['struja', 'voda', 'smece'].includes(r.vrsta) && !n.zaMjesec) n.zaMjesec = dodajMjesece(mjesec(n.datum ?? danas()), -1);
+      if (r && izmjena.rezijaId && !uredivanje) n.zaMjesec = mjesecZaPlacanje(r, mjesec(n.datum ?? danas()));
       const e = r && n.zaMjesec ? serije.get(r.id)?.find((x) => x.mjesec === n.zaMjesec) : undefined;
       if (e?.racun !== undefined && !uredivanje) {
         n.racun = e.racun;

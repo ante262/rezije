@@ -11,6 +11,7 @@ import {
   trenutniPrag,
   zadaniPlatitelj,
   type StavkaMjeseca,
+  mjesecZaPlacanje,
 } from '../domain/calc';
 import { broj, datumUMjesecu, danas, dodajMjesece, eur, mjesec, nazivMjeseca, rasponMjeseci, round2 } from '../domain/dates';
 import type { Placanje } from '../domain/types';
@@ -102,11 +103,10 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
 
   const plati = (s: StavkaMjeseca) => {
     const r = s.rezija;
-    const brojilo = ['struja', 'voda', 'smece'].includes(r.vrsta);
     setPlacanje({
       rezijaId: r.id,
       datum: odabran === mjesec(danas()) ? danas() : datumUMjesecu(odabran, r.danPlacanja ?? 1),
-      zaMjesec: brojilo ? dodajMjesece(odabran, -1) : undefined,
+      zaMjesec: mjesecZaPlacanje(r, odabran),
       iznos: s.iznos,
       naknada: s.naknada || undefined,
       platitelj: s.rezija.platitelj,
