@@ -4,7 +4,19 @@ import { zapisiDatoteku } from '../domain/workbook';
 import { ZADANE_POSTAVKE, type Podaci } from '../domain/types';
 import { zapamceniIzvor, zapamtiIzvor, type Izvor } from '../storage/izvor';
 import { izvorIzDatoteke, novaLokalna, odaberiLokalnu, podrzanLokalni, zapamcenaLokalna, zaboraviLokalnu } from '../storage/lokalno';
-import { clientId, napraviNaOneDriveu, onedriveIzvor, odjava, postaviClientId, prijava, prijavljeniRacun, redirectUri, xlsxUMapi } from '../storage/onedrive';
+import {
+  clientId,
+  napraviNaOneDriveu,
+  onedriveIzvor,
+  odjava,
+  postaviClientId,
+  prijava,
+  PrijavaIstekla,
+  prijavaVrijedi,
+  prijavljeniRacun,
+  redirectUri,
+  xlsxUMapi,
+} from '../storage/onedrive';
 import { ucitajIzvor } from '../state';
 import { Kartica, Polje } from './common';
 
@@ -24,12 +36,19 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; ko
   const [greska, setGreska] = useState<string>();
   const [radi, setRadi] = useState(true);
   const [racun, setRacun] = useState<AccountInfo | null>(null);
+  const [istekla, setIstekla] = useState(false);
   const [trebaDozvolu, setTrebaDozvolu] = useState(false);
   const [cid, setCid] = useState(clientId());
   const zap = zapamceniIzvor();
   const [putanja, setPutanja] = useState(zap?.putanja ?? '/Režije/rezije-podaci.xlsx');
   const [mapa, setMapa] = useState<{ putanja: string; stavke: { naziv: string; putanja: string }[] } | null>(null);
   const pokrenuto = useRef(false);
+
+  // istekla prijava nije greška: umjesto Otvori nudi se ponovna prijava
+  const javi = (e: unknown) => {
+    if (e instanceof PrijavaIstekla) setIstekla(true);
+    else setGreska(e instanceof Error ? e.message : String(e));
+  };
 
   const otvori = async (izvor: Izvor, zapamti?: Parameters<typeof zapamtiIzvor>[0]) => {
     setRadi(true);
@@ -39,7 +58,7 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; ko
       if (zapamti) zapamtiIzvor(zapamti);
       props.otvoreno(izvor, p);
     } catch (e) {
-      setGreska(e instanceof Error ? e.message : String(e));
+      javi(e);
       setRadi(false);
     }
   };
@@ -51,6 +70,11 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; ko
       try {
         const acc = await prijavljeniRacun();
         setRacun(acc);
+        if (acc && !(await prijavaVrijedi())) {
+          setIstekla(true);
+          setRadi(false);
+          return;
+        }
         if (zap?.vrsta === 'onedrive' && zap.putanja && acc) return otvori(onedriveIzvor(zap.putanja));
         if (zap?.vrsta === 'lokalno') {
           const l = await zapamcenaLokalna(false);
@@ -58,7 +82,7 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; ko
           else if (l) return otvori(l);
         }
       } catch (e) {
-        setGreska(e instanceof Error ? e.message : String(e));
+        javi(e);
       }
       setRadi(false);
     })();
@@ -69,7 +93,7 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; ko
     try {
       setMapa({ putanja: m, stavke: await xlsxUMapi(m) });
     } catch (e) {
-      setGreska(e instanceof Error ? e.message : String(e));
+      javi(e);
     }
   };
 
@@ -97,8 +121,13 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; ko
               Spremi
             </button>
           </>
-        ) : !racun ? (
-          <button className="primarno" onClick={() => prijava().catch((e) => setGreska(String(e)))}>Prijava s Microsoft računom</button>
+        ) : !racun || istekla ? (
+          <>
+            {istekla && <p className="greska">Prijava je istekla.</p>}
+            <button className="primarno" onClick={() => prijava().catch((e) => setGreska(String(e)))}>
+              {istekla ? 'Prijavi se ponovno' : 'Prijava s Microsoft računom'}
+            </button>
+          </>
         ) : (
           <>
             <p className="muted">Prijavljen: {racun.username} · <button className="tekst-gumb" onClick={() => odjava().then(() => window.location.reload())}>odjava</button></p>
@@ -116,7 +145,7 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; ko
                     await napraviNaOneDriveu(putanja, zapisiDatoteku(PRAZNO));
                     await otvori(onedriveIzvor(putanja), { vrsta: 'onedrive', putanja });
                   } catch (e) {
-                    setGreska(e instanceof Error ? e.message : String(e));
+                    javi(e);
                   }
                 }}
               >

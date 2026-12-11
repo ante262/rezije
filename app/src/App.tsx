@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { bojaGrupe } from './ui/common';
 import { poredaneRezije } from './domain/calc';
-import { odjava, prijavljeniRacun } from './storage/onedrive';
+import { odjava, prijava, prijavljeniRacun } from './storage/onedrive';
 import type { Podaci } from './domain/types';
 import type { Izvor } from './storage/izvor';
 import { zapamtiIzvor } from './storage/izvor';
@@ -53,7 +53,12 @@ function StatusSpremanja() {
   if (status.vrsta === 'greska')
     return (
       <span className="status greska" title={status.poruka}>
-        ⚠ {status.poruka} <button className="tekst-gumb" onClick={ponovnoUcitaj}>Učitaj ponovno</button>
+        ⚠ {status.poruka}{' '}
+        {status.istekla ? (
+          <button className="tekst-gumb" onClick={() => prijava()}>Prijavi se</button>
+        ) : (
+          <button className="tekst-gumb" onClick={ponovnoUcitaj}>Učitaj ponovno</button>
+        )}
       </span>
     );
   return null;
