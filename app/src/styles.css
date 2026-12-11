@@ -204,6 +204,14 @@ input.velik {
 .forma > .siroko {
   grid-column: 1 / -1;
 }
+.forma > .novi-red {
+  grid-column-start: 1;
+}
+.naslov-vrsta {
+  font-size: 0.8em;
+  font-weight: 400;
+  color: var(--muted);
+}
 .oznaka {
   font-size: 0.82rem;
   color: var(--text-2);

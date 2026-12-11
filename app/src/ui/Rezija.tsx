@@ -115,17 +115,30 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
   const otvoren = plan && !(krajPo === 'broj' ? r.brojRata : r.zadnjaRata);
 
   return (
-    <Modal naslov={novo ? (r.vrsta === 'obrok' ? 'Nova obročna otplata' : r.vrsta === 'kredit' ? 'Novi kredit' : 'Nova režija') : `Uredi: ${props.pocetno!.naziv}`} zatvori={props.zatvori}>
+    <Modal
+      naslov={
+        novo ? (
+          r.vrsta === 'obrok' ? 'Nova obročna otplata' : r.vrsta === 'kredit' ? 'Novi kredit' : 'Nova režija'
+        ) : (
+          <>
+            Uredi: {props.pocetno!.naziv} <span className="naslov-vrsta">({nazivVrste(r.vrsta!).replace(/ \(.*\)$/, '')})</span>
+          </>
+        )
+      }
+      zatvori={props.zatvori}
+    >
       <div className="forma">
-        <Polje oznaka="Naziv" siroko>
+        {novo && (
+          <Polje oznaka="Vrsta" siroko>
+            <select value={r.vrsta} onChange={(e) => setR({ ...r, vrsta: e.target.value as Vrsta })}>
+              {VRSTE.map((v) => (
+                <option key={v.id} value={v.id}>{v.naziv}</option>
+              ))}
+            </select>
+          </Polje>
+        )}
+        <Polje oznaka="Naziv">
           <input value={r.naziv ?? ''} autoFocus onChange={(e) => setR({ ...r, naziv: e.target.value })} />
-        </Polje>
-        <Polje oznaka="Vrsta" pomoc={!novo ? 'vrsta se ne mijenja nakon unosa' : undefined}>
-          <select value={r.vrsta} disabled={!novo} onChange={(e) => setR({ ...r, vrsta: e.target.value as Vrsta })}>
-            {VRSTE.map((v) => (
-              <option key={v.id} value={v.id}>{v.naziv}</option>
-            ))}
-          </select>
         </Polje>
         <Polje oznaka="Grupa">
           {novaGrupa ? (
@@ -198,15 +211,18 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
           </>
         )}
         {imaIznos && (
-          <Polje
-            oznaka="Mjesečni iznos (€)"
-          >
+          <Polje oznaka="Mjesečni iznos (€)" noviRed>
             <BrojUnos vrijednost={r.zadaniIznos} promjena={(v) => setR({ ...r, zadaniIznos: v })} />
           </Polje>
         )}
         {r.vrsta !== 'jednokratno' && (
+          <Polje oznaka="Dospijeće" noviRed={!imaIznos && !plan}>
+            <BrojUnos vrijednost={r.danPlacanja} promjena={(v) => setR({ ...r, danPlacanja: v })} />
+          </Polje>
+        )}
+        {r.vrsta !== 'jednokratno' && (
           <>
-            <Polje oznaka="Obavijest o plaćanju" pomoc={r.danPlacanja ? undefined : 'treba upisati dan plaćanja'}>
+            <Polje oznaka="Obavijest o plaćanju" pomoc={r.danPlacanja ? undefined : 'treba upisati dospijeće'} noviRed>
               <select value={r.obavijest ?? 'trajna'} onChange={(e) => setR({ ...r, obavijest: e.target.value as VrstaObavijesti })}>
                 <option value="do-roka">do roka</option>
                 <option value="trajna">do poništavanja</option>
@@ -220,13 +236,8 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
             )}
           </>
         )}
-        {r.vrsta !== 'jednokratno' && (
-          <Polje oznaka="Dan plaćanja" pomoc="u mjesecu (neobavezno)">
-            <BrojUnos vrijednost={r.danPlacanja} promjena={(v) => setR({ ...r, danPlacanja: v })} />
-          </Polje>
-        )}
         {r.vrsta === 'struja' && (
-          <Polje oznaka="Tarifni model">
+          <Polje oznaka="Tarifni model" noviRed>
             <select value={r.tarifniModel ?? 'bijeli'} onChange={(e) => setR({ ...r, tarifniModel: e.target.value === 'plavi' ? 'plavi' : undefined })}>
               <option value="bijeli">Bijeli (VT i NT)</option>
               <option value="plavi">Plavi (jedna tarifa)</option>
@@ -275,18 +286,18 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
           </>
         )}
         {imaPlatitelje(podaci) && (
-          <Polje oznaka="Tko plaća">
+          <Polje oznaka="Platitelj" noviRed>
             <PlatiteljOdabir vrijednost={r.platitelj} promjena={(v) => setR({ ...r, platitelj: v })} />
           </Polje>
         )}
-        <label className="kvacica">
-          <input type="checkbox" checked={r.aktivna ?? true} onChange={(e) => setR({ ...r, aktivna: e.target.checked })} /> Aktivna (ulazi u procjene)
-        </label>
-        <label className="kvacica">
+        <label className="kvacica novi-red">
           <input type="checkbox" checked={!!r.unaprijed} onChange={(e) => setR({ ...r, unaprijed: e.target.checked || undefined })} /> Plaćanje unaprijed
         </label>
+        <label className="kvacica">
+          <input type="checkbox" checked={r.aktivna ?? true} onChange={(e) => setR({ ...r, aktivna: e.target.checked })} /> Aktivna
+        </label>
         <Polje oznaka="Napomena" siroko>
-          <input value={r.napomena ?? ''} onChange={(e) => setR({ ...r, napomena: e.target.value })} />
+          <input value={r.napomena ?? ''} onChange={(e) => setR({ ...r, napomena: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && ok && spremi()} />
         </Polje>
       </div>
       {plan && pregledPlana.length > 0 && (

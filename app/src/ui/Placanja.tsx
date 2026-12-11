@@ -186,7 +186,7 @@ export function PlacanjeForma(props: { pocetno?: Partial<Placanje>; zatvori: () 
           </div>
         )}
         <Polje oznaka="Napomena" siroko>
-          <input value={p.napomena ?? ''} onChange={(e) => setP({ ...p, napomena: e.target.value })} />
+          <input value={p.napomena ?? ''} onChange={(e) => setP({ ...p, napomena: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && ok && spremi()} />
         </Polje>
       </div>
       <footer className="modal-podnozje">
