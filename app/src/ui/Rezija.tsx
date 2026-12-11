@@ -192,7 +192,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
                 <BrojUnos vrijednost={r.iznosRate} promjena={(v) => setR({ ...r, iznosRate: v })} />
               </Polje>
             )}
-            <Polje oznaka="Dospijeće">
+            <Polje oznaka="Dan dospijeća">
               <BrojUnos vrijednost={r.danPlacanja} placeholder={r.prvaRata ? String(Number(r.prvaRata.slice(8, 10))) : undefined} promjena={(v) => setR({ ...r, danPlacanja: v })} />
             </Polje>
             <Polje oznaka="Način otplate" noviRed>
@@ -226,13 +226,13 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
           </Polje>
         )}
         {r.vrsta !== 'jednokratno' && !plan && (
-          <Polje oznaka="Dospijeće" noviRed={!imaIznos && !plan}>
+          <Polje oznaka="Dan dospijeća" noviRed={!imaIznos && !plan}>
             <BrojUnos vrijednost={r.danPlacanja} promjena={(v) => setR({ ...r, danPlacanja: v })} />
           </Polje>
         )}
         {r.vrsta !== 'jednokratno' && (
           <>
-            <Polje oznaka="Obavijest o plaćanju" pomoc={r.danPlacanja ? undefined : 'treba upisati dospijeće'} noviRed>
+            <Polje oznaka="Obavijest o plaćanju" pomoc={r.danPlacanja ? undefined : 'treba upisati dan dospijeća'} noviRed>
               <select value={r.obavijest ?? 'trajna'} onChange={(e) => setR({ ...r, obavijest: e.target.value as VrstaObavijesti })}>
                 <option value="do-roka">do roka</option>
                 <option value="trajna">do poništavanja</option>
