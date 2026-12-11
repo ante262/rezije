@@ -29,7 +29,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
   const plan = r.vrsta === 'obrok' || r.vrsta === 'kredit';
   const grupe = [...new Set([...poredaneRezije(podaci.rezije).map((x) => x.grupa), ...prazneGrupe(podaci)])];
   const [novaGrupa, setNovaGrupa] = useState(false);
-  // obrok: unos iznosa rate ili ukupnog iznosa (rata = ukupno / broj rata)
+  // obrok: unos iznosa rate ili ukupnog iznosa (rata = ukupno / broj rata zaokruženo na niže, zadnja rata plaća ostatak)
   const [unosPo, setUnosPo] = useState<'rata' | 'ukupno'>('rata');
   const [ukupno, setUkupno] = useState<number | undefined>(undefined);
   const rateDatumi =
@@ -37,7 +37,7 @@ export function RezijaForma(props: { pocetno?: Rezija; vrsta?: Vrsta; zatvori: (
       ? planOtplate({ ...(r as Rezija), iznosRate: 1, brojRata: krajPo === 'broj' ? r.brojRata : undefined, zadnjaRata: krajPo === 'datum' ? r.zadnjaRata : undefined }, [])
       : [];
   const brojRataPlana = rateDatumi.length;
-  const iznosRate = plan && unosPo === 'ukupno' ? (ukupno && brojRataPlana ? round2(ukupno / brojRataPlana) : undefined) : r.iznosRate;
+  const iznosRate = plan && unosPo === 'ukupno' ? (ukupno && brojRataPlana ? Math.floor(Math.round(ukupno * 100) / brojRataPlana) / 100 : undefined) : r.iznosRate;
   const imaIznos = !plan && r.vrsta !== 'jednokratno';
   const ok = r.naziv?.trim() && r.vrsta && (!plan || (iznosRate && r.prvaRata));
 
