@@ -3,7 +3,7 @@ import { dodajMjesece, nazivMjeseca } from '../domain/dates';
 import type { Podaci } from '../domain/types';
 import { useStanje } from '../state';
 
-export function Modal(props: { naslov: string; zatvori: () => void; children: ReactNode; sirok?: boolean }) {
+export function Modal(props: { naslov: ReactNode; zatvori: () => void; children: ReactNode; sirok?: boolean }) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === 'Escape' && props.zatvori();
     window.addEventListener('keydown', h);
@@ -11,7 +11,7 @@ export function Modal(props: { naslov: string; zatvori: () => void; children: Re
   }, [props]);
   return (
     <div className="modal-pozadina" onMouseDown={(e) => e.target === e.currentTarget && props.zatvori()}>
-      <div className={`modal ${props.sirok ? 'modal-sirok' : ''}`} role="dialog" aria-label={props.naslov}>
+      <div className={`modal ${props.sirok ? 'modal-sirok' : ''}`} role="dialog" aria-label={typeof props.naslov === 'string' ? props.naslov : undefined}>
         <header>
           <h2>{props.naslov}</h2>
           <button className="ikona" onClick={props.zatvori} aria-label="Zatvori">
@@ -38,9 +38,9 @@ export function Kartica(props: { naslov?: ReactNode; akcije?: ReactNode; childre
   );
 }
 
-export function Polje(props: { oznaka: string; children: ReactNode; pomoc?: ReactNode; siroko?: boolean }) {
+export function Polje(props: { oznaka: string; children: ReactNode; pomoc?: ReactNode; siroko?: boolean; noviRed?: boolean }) {
   return (
-    <label className={`polje ${props.siroko ? 'siroko' : ''}`}>
+    <label className={`polje${props.siroko ? ' siroko' : ''}${props.noviRed ? ' novi-red' : ''}`}>
       <span className="oznaka">{props.oznaka}</span>
       {props.children}
       {props.pomoc && <span className="pomoc">{props.pomoc}</span>}
