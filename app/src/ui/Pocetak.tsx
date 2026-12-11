@@ -125,7 +125,7 @@ export function Pocetak(props: { otvoreno: (izvor: Izvor, p: Podaci) => void; ko
           <>
             {istekla && <p className="greska">Prijava je istekla.</p>}
             <button className="primarno" onClick={() => prijava().catch((e) => setGreska(String(e)))}>
-              {istekla ? 'Prijava' : 'Prijava s Microsoft računom'}
+              Prijava
             </button>
           </>
         ) : (
