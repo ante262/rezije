@@ -101,6 +101,7 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
   const neplaceno = tekuci.stavke.filter((s) => s.status === 'ocekivano');
   const prosli12 = rasponMjeseci(dodajMjesece(sada, -12), dodajMjesece(sada, -1)).map((m) => pregled(m).ukupno);
   const raspodjela = imaPlatitelje(podaci) && platitelj === null ? poPlatiteljima(mjesecSvi(odabran), platitelji) : [];
+  const sPlatiteljima = raspodjela.filter((x) => x.mjesec.ukupno > 0);
   const prosjek = prosli12.reduce((a, x) => a + x, 0) / Math.max(1, prosli12.length);
 
   const struja = podaci.rezije.find((r) => r.vrsta === 'struja' && r.aktivna);
@@ -243,7 +244,7 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
         naslov={<MjesecBirac mjesec={odabran} promjena={setOdabran} min={prvi} max={zadnji} />}
         akcije={
           <span className="zbroj">
-            {raspodjela.filter((x) => x.mjesec.ukupno > 0).map((x) => (
+            {sPlatiteljima.length > 1 && sPlatiteljima.map((x) => (
               <Preostalo key={x.platitelj} naziv={x.platitelj} m={x.mjesec} />
             ))}
             <Preostalo naziv={platitelj ?? 'ukupno'} m={ovaj} />
