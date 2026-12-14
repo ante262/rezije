@@ -236,7 +236,6 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
           odabran={odabran}
           klik={setOdabran}
         />
-        <p className="biljeska">Svjetlije je neplaćeno. Klikni na stupac za detalje mjeseca.</p>
       </Kartica>
 
       <div id="popis-mjeseca" />
@@ -244,29 +243,11 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
         naslov={<MjesecBirac mjesec={odabran} promjena={setOdabran} min={prvi} max={zadnji} />}
         akcije={
           <span className="zbroj">
-            {raspodjela.map((x) => (
-              <span key={x.platitelj} className="muted">
-                {x.platitelj} <b>{eur(x.mjesec.ukupno)}</b>
-              </span>
+            {raspodjela.filter((x) => x.mjesec.ukupno > 0).map((x) => (
+              <Preostalo key={x.platitelj} naziv={x.platitelj} m={x.mjesec} />
             ))}
-            {ovaj.placeno > 0 && (
-              <span>
-                plaćeno <b>{eur(ovaj.placeno)}</b>
-              </span>
-            )}
-            {ovaj.ocekivano > 0 && (
-              <span>
-                {odabran === sada ? 'još za platiti' : odabran > sada ? 'procjena' : 'očekivano'} <b>{eur(ovaj.ocekivano)}</b>
-              </span>
-            )}
-            <span>
-              {platitelj !== null ? `${platitelj} ukupno` : 'ukupno'} <b>{eur(ovaj.ukupno)}</b>
-            </span>
-            {platitelj !== null && (
-              <span className="muted">
-                svi <b>{eur(mjesecSvi(odabran).ukupno)}</b>
-              </span>
-            )}
+            <Preostalo naziv={platitelj ?? 'ukupno'} m={ovaj} />
+            {platitelj !== null && <Preostalo naziv="svi" m={mjesecSvi(odabran)} />}
           </span>
         }
       >
@@ -410,5 +391,21 @@ function RedPovlacenja(props: { id: string; grupa: string; className: string; on
     <tr ref={p.ref} style={p.stil} className={`${props.className}${p.vuce ? ' vuce' : ''}${p.umetni}`} onClick={props.onClick}>
       {props.rucka(p.rucka)}
     </tr>
+  );
+}
+
+/** Preostalo za platiti, a u zagradi plaćeno od ukupnog. */
+function Preostalo(props: { naziv: string; m: { placeno: number; ocekivano: number; ukupno: number } }) {
+  const { placeno, ocekivano, ukupno } = props.m;
+  return (
+    <span>
+      {props.naziv} <b>{eur(ocekivano)}</b>
+      {placeno > 0 && (
+        <span className="muted">
+          {' '}
+          (plaćeno {eur(placeno)} od {eur(ukupno)})
+        </span>
+      )}
+    </span>
   );
 }
