@@ -209,6 +209,15 @@ describe('link za prijavu', () => {
     expect(ispravanOmm('0112345678')).toBe(true);
     expect(ispravanOmm('2212345678')).toBe(false);
   });
+
+  it('link vodovoda nosi vodomjer, šifru i stanje iza #', async () => {
+    const { linkPrijave } = await import('./calc');
+    const r = { id: 'v', naziv: 'Voda', vrsta: 'voda', aktivna: true, brojMjesta: ' AB 123 ', sifraPrijave: '0042', prijavaLink: 'vvk.e-ocitanje.com' } as Rezija;
+    expect(linkPrijave(r, { vrijednost: 321.9 })).toBe('https://vvk.e-ocitanje.com#rezije&vodomjer=AB+123&sifra=0042&stanje=321');
+    expect(linkPrijave({ ...r, brojMjesta: undefined, sifraPrijave: undefined })).toBe('https://vvk.e-ocitanje.com');
+    expect(linkPrijave({ ...r, prijavaLink: 'https://vvk.e-ocitanje.com.primjer.hr/' })).toBe('https://vvk.e-ocitanje.com.primjer.hr/');
+    expect(linkPrijave(r, { vrijednost: 321 }, { firefox: true })!.startsWith('intent://vvk.e-ocitanje.com/?rezije&vodomjer=AB+123&sifra=0042&stanje=321#Intent;')).toBe(true);
+  });
 });
 
 describe('zadani iznos', () => {

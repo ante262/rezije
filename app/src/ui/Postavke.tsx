@@ -25,7 +25,7 @@ export function PostavkeStranica() {
           <button onClick={zatvori}>Promijeni datoteku</button>
         </div>
       </Kartica>
-      {podaci.rezije.some((r) => r.vrsta === 'struja' && r.aktivna) && <HepKartica />}
+      {podaci.rezije.some((r) => r.vrsta === 'struja' && r.aktivna) && <SkripteKartica />}
       <PlatiteljiKartica />
       <Kartica naslov="Struja: prag potrošnje">
         <p className="muted">
@@ -121,19 +121,18 @@ function PlatiteljiKartica() {
   );
 }
 
-function HepKartica() {
-  const skripta = `${import.meta.env.BASE_URL}hep-prijava.user.js`;
+function SkripteKartica() {
+  const skripte = [
+    { naziv: 'HEP', datoteka: 'hep-prijava.user.js' },
+    { naziv: 'Vinkovački vodovod', datoteka: 'vodovod-prijava.user.js' },
+  ].map((x) => ({ naziv: x.naziv, adresa: import.meta.env.BASE_URL + x.datoteka }));
   const [firefox, setFirefox] = useState(hepUFirefoxu);
   return (
-    <Kartica naslov="HEP: automatsko popunjavanje">
-      <p className="muted">
-        Uz dodatak preglednika za korisničke skripte, gumb „Otvori HEP” sam upiše OMM i nakon klika na „Dostavi” stanja tarifa 1 (VT) i 2 (NT).
-        Tebi ostaju samo klikovi „Dostavi” i „Pošalji”. OMM upiši na režiji Struja.
-      </p>
+    <Kartica naslov="Automatska prijava očitanja">
       <ol className="muted mali upute">
         <li>Instaliraj dodatak: na računalu Tampermonkey (Chrome, Edge, Brave, Firefox), na Androidu Firefox + Tampermonkey, na iPhoneu aplikacija Userscripts za Safari.</li>
         <li>Otvori skriptu ispod u tom pregledniku i potvrdi instalaciju (na Androidu: kopiraj adresu skripte u Firefox).</li>
-        <li>Na Androidu uključi „Otvaraj HEP u Firefoxu”, pa aplikacija može ostati u Braveu ili Chromeu.</li>
+        <li>Na Androidu uključi „Otvaraj u Firefoxu”, pa aplikacija može ostati u Braveu ili Chromeu.</li>
       </ol>
       <label className="kvacica">
         <input
@@ -144,12 +143,15 @@ function HepKartica() {
             setFirefox(e.target.checked);
           }}
         />{' '}
-        Otvaraj HEP u Firefoxu (Android, ovaj uređaj){!jeAndroid() && <span className="muted mali"> · ovo nije Android, pa nema učinka</span>}
+        Otvaraj u Firefoxu (Android, ovaj uređaj){!jeAndroid() && <span className="muted mali"> · ovo nije Android, pa nema učinka</span>}
       </label>
-      <div className="akcije">
-        <a className="gumb" href={skripta} target="_blank" rel="noopener">Instaliraj skriptu</a>
-        <button onClick={() => navigator.clipboard?.writeText(new URL(skripta, location.href).href)}>Kopiraj adresu skripte</button>
-      </div>
+      {skripte.map((x) => (
+        <div key={x.adresa} className="akcije skripta">
+          <b>{x.naziv}</b>
+          <a className="gumb" href={x.adresa} target="_blank" rel="noopener">Instaliraj skriptu</a>
+          <button onClick={() => navigator.clipboard?.writeText(new URL(x.adresa, location.href).href)}>Kopiraj adresu skripte</button>
+        </div>
+      ))}
     </Kartica>
   );
 }

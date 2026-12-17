@@ -253,6 +253,9 @@ input.velik {
   flex-wrap: wrap;
   align-items: center;
 }
+.akcije.skripta {
+  margin-top: 8px;
+}
 .greska {
   color: var(--crit);
 }

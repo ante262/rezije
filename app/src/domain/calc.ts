@@ -323,21 +323,23 @@ export function prozorOcitanja(k: Rok, m: string): { od: string; do: string } {
 }
 
 export const HEP_PRIJAVA = 'https://mojamreza.hep.hr/DostavaOcitanja';
-/** Stranica za prijavu očitanja (samo http/https). */
 /**
- * `firefox`: na Androidu otvori HEP u Firefoxu (intent:// link), da radi
+ * Stranica za prijavu očitanja (samo http/https). HEP i Vinkovački vodovod dobiju i podatke za korisničku skriptu.
+ * `firefox`: na Androidu otvori stranicu u Firefoxu (intent:// link), da radi
  * korisnička skripta i kad je zadani preglednik Chrome ili Brave.
  */
 export function linkPrijave(r: Rezija, o?: Partial<Ocitanje>, opcije: { firefox?: boolean } = {}): string | undefined {
   const l = r.prijavaLink?.trim() || (r.vrsta === 'struja' ? HEP_PRIJAVA : '');
   if (!l || l === 'ne') return undefined;
   const url = /^https?:\/\//i.test(l) ? l : `https://${l}`;
-  if (r.vrsta !== 'struja' || !/^https:\/\/mojamreza\.hep\.hr\//i.test(url)) return url;
-  const podaci = hepPodaci(r, o);
+  const hep = r.vrsta === 'struja' && /^https:\/\/mojamreza\.hep\.hr\//i.test(url);
+  const vvk = r.vrsta === 'voda' && /^https:\/\/vvk\.e-ocitanje\.com(\/|$)/i.test(url);
+  if (!hep && !vvk) return url;
+  const podaci = hep ? hepPodaci(r, o) : vodovodPodaci(r, o);
   const obicni = url.replace(/#.*$/, '') + (podaci ? `#${podaci}` : '');
   if (!opcije.firefox) return obicni;
   // HEP preusmjeravanjem briše ?…, pa intent vodi ravno na početnu stranicu s formom
-  return `intent://mojamreza.hep.hr/${podaci ? `?${podaci}` : ''}#Intent;scheme=https;package=org.mozilla.firefox;S.browser_fallback_url=${encodeURIComponent(obicni)};end`;
+  return `intent://${hep ? 'mojamreza.hep.hr' : 'vvk.e-ocitanje.com'}/${podaci ? `?${podaci}` : ''}#Intent;scheme=https;package=org.mozilla.firefox;S.browser_fallback_url=${encodeURIComponent(obicni)};end`;
 }
 
 /** Podaci za skriptu hep-prijava.user.js. */
@@ -347,6 +349,18 @@ function hepPodaci(r: Rezija, o?: Partial<Ocitanje>): string {
   if (omm) q.set('omm', omm);
   if (o?.vrijednost !== undefined) q.set('t1', String(Math.floor(o.vrijednost)));
   if (o?.nt !== undefined) q.set('t2', String(Math.floor(o.nt)));
+  const s = q.toString();
+  return s ? `rezije&${s}` : '';
+}
+
+/** Podaci za skriptu vodovod-prijava.user.js. */
+function vodovodPodaci(r: Rezija, o?: Partial<Ocitanje>): string {
+  const q = new URLSearchParams();
+  const vodomjer = r.brojMjesta?.trim();
+  const sifra = r.sifraPrijave?.trim();
+  if (vodomjer) q.set('vodomjer', vodomjer);
+  if (sifra) q.set('sifra', sifra);
+  if (o?.vrijednost !== undefined) q.set('stanje', String(Math.floor(o.vrijednost)));
   const s = q.toString();
   return s ? `rezije&${s}` : '';
 }
