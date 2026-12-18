@@ -117,10 +117,10 @@ export function MjesecBirac(props: { mjesec: string; promjena: (m: string) => vo
   );
 }
 
-export function Oznaka(props: { vrsta: 'placeno' | 'ocekivano' | 'automatski' | 'procjena' | 'neutralno' | 'upozorenje'; children: ReactNode }) {
+export function Oznaka(props: { vrsta: 'placeno' | 'ocekivano' | 'automatski' | 'procjena' | 'neutralno' | 'upozorenje'; children: ReactNode; klasa?: string }) {
   const ikona = { placeno: '✓', ocekivano: '◷', automatski: '↻', procjena: '≈', neutralno: '', upozorenje: '!' }[props.vrsta];
   return (
-    <span className={`oznaka-status ${props.vrsta}`}>
+    <span className={`oznaka-status ${props.vrsta}${props.klasa ? ` ${props.klasa}` : ''}`}>
       {ikona && <span aria-hidden>{ikona}</span>}
       {props.children}
     </span>

@@ -491,6 +491,16 @@ main {
   background: none;
   border: 1px dashed var(--axis);
 }
+.oznaka-status.ocekivano.uskoro {
+  border: 1px solid var(--warn);
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.oznaka-status.ocekivano.kasni {
+  border: 1px solid var(--crit);
+  background: color-mix(in srgb, var(--crit) 12%, transparent);
+  color: var(--crit);
+}
 td .oznaka-status:first-child {
   margin-left: 0;
 }

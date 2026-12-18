@@ -12,8 +12,10 @@ import {
   zadaniPlatitelj,
   type StavkaMjeseca,
   mjesecZaPlacanje,
+  rokPlacanja,
 } from '../domain/calc';
-import { broj, datumUMjesecu, danas, dodajMjesece, eur, mjesec, nazivMjeseca, rasponMjeseci, round2 } from '../domain/dates';
+import { ZADANO_DANA_OBAVIJESTI } from '../domain/types';
+import { broj, datumUMjesecu, danas, dodajDane, dodajMjesece, eur, mjesec, nazivMjeseca, rasponMjeseci, round2 } from '../domain/dates';
 import type { Placanje } from '../domain/types';
 import { useStanje } from '../state';
 import { bojaGrupe, zamrzniBoje, grupe, Kartica, MjesecBirac, Oznaka, PlatiteljFilter } from './common';
@@ -314,7 +316,7 @@ export function Pregled(props: { idi: (r: Ruta) => void }) {
                           </td>
                           <td>
                             {s.status === 'placeno' && <Oznaka vrsta="placeno">plaćeno</Oznaka>}
-                            {s.status === 'ocekivano' && <Oznaka vrsta="ocekivano">očekivano</Oznaka>}
+                            {s.status === 'ocekivano' && <OznakaRoka r={s.rezija} m={odabran} />}
                             {s.status === 'automatski' && <Oznaka vrsta="automatski">rata</Oznaka>}
                           </td>
                           <td className="br">
@@ -408,5 +410,18 @@ function Preostalo(props: { naziv: string; m: { placeno: number; ocekivano: numb
         </span>
       )}
     </span>
+  );
+}
+
+/** Očekivano plaćanje: dan dospijeća, žuto kad se približava, crveno na dan dospijeća i poslije. */
+function OznakaRoka(props: { r: Rezija; m: string }) {
+  if (!props.r.danPlacanja) return <Oznaka vrsta="ocekivano">očekivano</Oznaka>;
+  const rok = rokPlacanja(props.r, props.m);
+  const d = danas();
+  const klasa = rok <= d ? 'kasni' : dodajDane(rok, -(props.r.obavijestDana ?? ZADANO_DANA_OBAVIJESTI)) <= d ? 'uskoro' : undefined;
+  return (
+    <Oznaka vrsta="ocekivano" klasa={klasa}>
+      {Number(rok.slice(8, 10))}.{Number(rok.slice(5, 7))}.
+    </Oznaka>
   );
 }
